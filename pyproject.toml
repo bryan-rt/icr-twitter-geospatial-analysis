@@ -1,0 +1,31 @@
+[project]
+name = "icr-prep"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Bryan Thomas", email = "bryanrt.bt@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "geodatasets>=2026.11.0",
+    "geopandas>=1.2.1",
+    "ipykernel>=7.4.0",
+    "jinja2>=3.1.6",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pydantic>=2.14.4",
+    "pymupdf>=2.2",
+    "requests>=2.34.2",
+    "scikit-learn>=1.9.1",
+    "seaborn>=0.13.2",
+    "sqlalchemy>=2.1.10",
+]
+
+[project.scripts]
+icr-prep = "icr_prep:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
