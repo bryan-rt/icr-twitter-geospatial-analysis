@@ -12,5 +12,9 @@ wheels/
 # OS files
 .DS_Store
 
-# Data files (too large for git — download from UCI links in README)
-data/*.zip
+# Data files (too large for git)
+data/
+
+# Jupyter / pytest caches
+.ipynb_checkpoints/
+.pytest_cache/
