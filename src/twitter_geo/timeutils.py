@@ -15,6 +15,12 @@ TZ_OFFSET_HOURS: dict[int, int] = {1: 1, 2: 0, 3: -1, 4: -2}
 CST_START = pd.Timestamp("2013-01-12 00:00:00")
 CST_END = pd.Timestamp("2013-01-18 23:59:59")
 
+# The analysis week in local dates (same for every zone).
+ANALYSIS_DATES: list[datetime.date] = [
+    datetime.date(2013, 1, d) for d in range(12, 19)
+]
+_ANALYSIS_SET = frozenset(ANALYSIS_DATES)
+
 
 def to_local(cst_ts: pd.Series, tz_code: pd.Series) -> pd.Series:
     """Convert CST timestamps to local time given timezone codes."""
@@ -23,54 +29,48 @@ def to_local(cst_ts: pd.Series, tz_code: pd.Series) -> pd.Series:
 
 
 def coverage_mask(df: pd.DataFrame) -> pd.Series:
-    """Return a boolean Series: True for rows whose (tz_code, local_date, local_hour)
-    cell is completely covered by the CST observation window.
+    """True for rows whose local hour is completely covered by the CST window.
 
-    A local hour H on local date D for timezone code Z is fully covered iff
-    the entire CST interval that maps to it falls within [CST_START, CST_END].
-    The CST interval for local hour H is:
-        cst_start_of_hour = local_start_of_hour - offset
-        cst_end_of_hour   = cst_start_of_hour + 59min59sec
-    Both must be within [CST_START, CST_END].
+    A local hour is fully covered when its entire 60-minute span, converted
+    back to CST, falls within [CST_START, CST_END].
     """
     offset_hours = df["tz_code"].map(TZ_OFFSET_HOURS)
-
-    # Start of the local hour in local time, then convert to CST
-    local_hour_start = (
-        pd.to_datetime(df["local_date"].astype(str))
-        + pd.to_timedelta(df["local_hour"], unit="h")
-    )
+    local_hour_start = df["local_ts"].dt.floor("h")
     cst_hour_start = local_hour_start - pd.to_timedelta(offset_hours, unit="h")
     cst_hour_end = cst_hour_start + pd.Timedelta(minutes=59, seconds=59)
-
     return (cst_hour_start >= CST_START) & (cst_hour_end <= CST_END)
 
 
-def local_day_counts(df: pd.DataFrame) -> pd.DataFrame:
-    """Count fully covered local days per (tz_code, is_weekend_local).
+def in_analysis_week(df: pd.DataFrame) -> pd.Series:
+    """True for rows whose local_date is within ANALYSIS_DATES (Jan 12-18)."""
+    return df["local_date"].isin(_ANALYSIS_SET)
 
-    Returns a DataFrame with columns: tz_code, is_weekend_local, n_days.
-    Only counts days where every hour 0-23 is fully covered.
+
+def covered_day_counts() -> pd.DataFrame:
+    """Analytical count of fully-covered days per (tz_code, is_weekend_local, local_hour).
+
+    For each timezone, each of the 24 local hours, and each of the 7 analysis
+    dates, check whether that local hour is fully covered by the CST window.
+    Returns a DataFrame with columns tz_code, is_weekend_local, local_hour, n_days.
     """
-    # Build the set of all (tz_code, local_date, local_hour) that are covered
-    covered = coverage_mask(df)
-    covered_cells = (
-        df.loc[covered, ["tz_code", "local_date", "local_hour"]]
-        .drop_duplicates()
-    )
-
-    # A day is fully covered if it has all 24 hours present
-    hours_per_day = (
-        covered_cells.groupby(["tz_code", "local_date"])["local_hour"]
-        .nunique()
-        .reset_index(name="n_hours")
-    )
-    full_days = hours_per_day.loc[hours_per_day["n_hours"] == 24].copy()
-    full_days["local_date_dt"] = pd.to_datetime(full_days["local_date"].astype(str))
-    full_days["is_weekend_local"] = full_days["local_date_dt"].dt.dayofweek.isin([5, 6])
+    rows = []
+    for tz_code, offset in TZ_OFFSET_HOURS.items():
+        for hour in range(24):
+            for date in ANALYSIS_DATES:
+                local_start = pd.Timestamp(date) + pd.Timedelta(hours=hour)
+                cst_start = local_start - pd.Timedelta(hours=offset)
+                cst_end = cst_start + pd.Timedelta(minutes=59, seconds=59)
+                if cst_start >= CST_START and cst_end <= CST_END:
+                    is_weekend = date.weekday() in (5, 6)  # Sat=5, Sun=6
+                    rows.append({
+                        "tz_code": tz_code,
+                        "is_weekend_local": is_weekend,
+                        "local_hour": hour,
+                    })
 
     result = (
-        full_days.groupby(["tz_code", "is_weekend_local"])
+        pd.DataFrame(rows)
+        .groupby(["tz_code", "is_weekend_local", "local_hour"])
         .size()
         .reset_index(name="n_days")
     )
