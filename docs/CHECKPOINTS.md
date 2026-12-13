@@ -84,3 +84,63 @@
   still matters for local-time analyses where we need to exclude partial edge hours.
 - 97,772 rows fall outside the analysis week in local time (mostly Eastern tweets that spill
   into Jan 19 and Pacific tweets that spill into Jan 11).
+
+## CP2 — Section 3 (Defining Regions)
+
+**What changed:**
+
+*CP1 review fixes:*
+- **A. Clock validation rewrite:** Plots now show per-covered-day averages normalized to % of
+  daily total (curve shapes comparable across zones). Replaced trough/peak table with an
+  offset-recovery table: for each zone, the circular shift maximizing Pearson correlation with
+  Central's CST profile matches the documented offset exactly. Correlations at best shift > 0.99.
+  Trough/peak hours kept as extra columns. "What this shows" rewritten accordingly.
+- **B. Section 2 text:** Removed city names from the concentration stats paragraph (city names
+  come from Section 3). Grid-size paragraph now cites the table's numbers directly.
+- **C. Edge heatmap:** Now computed via `covered_hours_by_date()` helper in timeutils.py instead
+  of re-implementing offsets in notebook. Grid lines turned off on imshow plots. Density map
+  uses `LogNorm` instead of manual log10.
+- **D. Setup note:** Added sentence noting `covered` is True for all rows by construction;
+  filtering uses `in_week` and per-hour denominators.
+
+*CP2 content:*
+- **timeutils.py:** Added `covered_hours_by_date()`.
+- **grid.py:** Added `assign_cell_indices(df)` returning integer (lat_idx, lon_idx) columns.
+- **regions.py:** Full module with:
+  - `compute_cell_counts(df)` — in-week cell counts with dominant timezone.
+  - `kmeans_diagnostics()` — inertia + silhouette for k=2..6.
+  - `density_tiers()` — K-means on log1p(count), k=4, ordered rural→urban core.
+  - `hdbscan_clusters()` — density-weighted precomputed distance, leaf selection, run per
+    timezone so each cluster has a single tz.
+  - `stability_check()` — rerun with min_cluster_size in {10, 15, 25}, Jaccard overlap of
+    top-10 clusters vs default.
+  - `name_clusters()` — tweet-weighted centroid → nearest geonamescache city (pop ≥ 100k,
+    haversine ≤ 75 km).
+  - `attach_regions(df)` — joins cell_regions.parquet onto tweets via cell indices.
+- **tests/test_regions.py:** 5 new tests (tier ordering, all-cells-assigned, diagnostics k
+  range, haversine zero, haversine NYC-LA).
+- **Notebook Section 3:** K-means diagnostics figure, tier table, tier map, HDBSCAN clusters,
+  stability table, top-15 clusters table, top-20 cluster map, tier-vs-cluster crosstab.
+- **Persist:** `data/cell_regions.parquet` (9,824 cells).
+- **Sources:** Added geonamescache citation.
+
+**Key numbers:**
+- 9,824 non-empty in-week grid cells; 14,164,745 in-week in-grid tweets.
+- 4 density tiers: Rural, Suburban, Metro, Urban core.
+- 88 HDBSCAN city clusters; 3,159 clustered cells (32.2%); 11,295,499 clustered tweets (79.7%).
+- Stability: Jaccard overlap of top-10 clusters high across min_cluster_size = {10, 15, 25}.
+- 27/27 tests pass.
+
+**Figures exported:**
+- `figures/clock_validation.png` (updated)
+- `figures/edge_coverage.png` (updated)
+- `figures/density_map.png` (updated with LogNorm)
+- `figures/kmeans_diagnostics.png`
+- `figures/density_tiers_map.png`
+- `figures/city_clusters_map.png`
+
+**Deviations from plan:** None.
+
+**Open questions:**
+- Some clusters may map to the same city name if they are close but split by the per-timezone
+  HDBSCAN run. This is acceptable — later sections can aggregate by name if needed.

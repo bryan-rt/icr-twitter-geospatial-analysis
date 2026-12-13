@@ -46,6 +46,27 @@ def in_analysis_week(df: pd.DataFrame) -> pd.Series:
     return df["local_date"].isin(_ANALYSIS_SET)
 
 
+def covered_hours_by_date() -> pd.DataFrame:
+    """Analytical: for each (tz_code, local_date), how many of the 24 hours are covered.
+
+    Covers Jan 11-19 (wider than analysis week to show edge effects).
+    Returns DataFrame with columns: tz_code, local_date, n_hours.
+    """
+    edge_dates = [datetime.date(2013, 1, d) for d in range(11, 20)]
+    rows = []
+    for tz_code, offset in TZ_OFFSET_HOURS.items():
+        for date in edge_dates:
+            n = 0
+            for hour in range(24):
+                local_start = pd.Timestamp(date) + pd.Timedelta(hours=hour)
+                cst_start = local_start - pd.Timedelta(hours=offset)
+                cst_end = cst_start + pd.Timedelta(minutes=59, seconds=59)
+                if cst_start >= CST_START and cst_end <= CST_END:
+                    n += 1
+            rows.append({"tz_code": tz_code, "local_date": date, "n_hours": n})
+    return pd.DataFrame(rows)
+
+
 def covered_day_counts() -> pd.DataFrame:
     """Analytical count of fully-covered days per (tz_code, is_weekend_local, local_hour).
 

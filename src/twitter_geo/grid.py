@@ -15,6 +15,20 @@ LON_EDGES: np.ndarray = np.arange(LON_MIN, LON_MAX + CELL_SIZE, CELL_SIZE)
 LAT_EDGES: np.ndarray = np.arange(LAT_MIN, LAT_MAX + CELL_SIZE, CELL_SIZE)
 
 
+def assign_cell_indices(df: pd.DataFrame) -> pd.DataFrame:
+    """Add integer lat_idx and lon_idx columns. Out-of-bounds cells get -1."""
+    lon_idx = np.searchsorted(LON_EDGES, df["longitude"].values, side="right") - 1
+    lat_idx = np.searchsorted(LAT_EDGES, df["latitude"].values, side="right") - 1
+
+    lon_oob = (lon_idx < 0) | (lon_idx >= len(LON_EDGES) - 1)
+    lat_oob = (lat_idx < 0) | (lat_idx >= len(LAT_EDGES) - 1)
+
+    df = df.copy()
+    df["lon_idx"] = np.where(lon_oob | lat_oob, -1, lon_idx).astype(np.int32)
+    df["lat_idx"] = np.where(lon_oob | lat_oob, -1, lat_idx).astype(np.int32)
+    return df
+
+
 def assign_cells(df: pd.DataFrame) -> pd.DataFrame:
     """Add lat_bin and lon_bin columns (left edge of the 0.25-degree cell).
 
