@@ -6,11 +6,11 @@ import pandas as pd
 from twitter_geo.grid import LAT_EDGES, LON_EDGES, CELL_SIZE
 from twitter_geo.regions import (
     TIER_NAMES,
+    _city_in_or_adjacent,
     _haversine_km,
-    compute_cell_counts,
     density_tiers,
-    hdbscan_clusters,
     kmeans_diagnostics,
+    name_clusters,
 )
 
 
@@ -62,6 +62,50 @@ class TestHaversine:
         assert _haversine_km(40.0, -74.0, 40.0, -74.0) == 0.0
 
     def test_known_distance(self):
-        # NYC to LA is roughly 3940 km
         d = _haversine_km(40.7128, -74.0060, 34.0522, -118.2437)
         assert 3900 < d < 4000
+
+
+class TestNaming:
+    def test_inside_city_named(self):
+        """A synthetic cluster containing NYC cells should be named New York."""
+        # NYC is at ~40.71, -74.01 — create cluster cells around it
+        nyc_lat_idx = int(np.searchsorted(LAT_EDGES, 40.71, side="right") - 1)
+        nyc_lon_idx = int(np.searchsorted(LON_EDGES, -74.01, side="right") - 1)
+        rows = []
+        for di in range(-1, 2):
+            for dj in range(-1, 2):
+                li = nyc_lat_idx + di
+                lj = nyc_lon_idx + dj
+                rows.append({
+                    "lat_idx": li, "lon_idx": lj,
+                    "count": 10000,
+                    "dominant_tz": 1,
+                    "lat_center": LAT_EDGES[li] + CELL_SIZE / 2,
+                    "lon_center": LON_EDGES[lj] + CELL_SIZE / 2,
+                    "cluster_id": 0,
+                })
+        cc = pd.DataFrame(rows)
+        info = name_clusters(cc)
+        assert len(info) == 1
+        assert "New York" in info.iloc[0]["cluster_name"]
+        assert "region" in info.iloc[0]["cluster_name"]
+        assert info.iloc[0]["n_cities_inside"] >= 1
+        assert info.iloc[0]["max_extent_km"] > 0
+
+    def test_fallback_nearest(self):
+        """A cluster far from any city falls back to nearest or Unnamed."""
+        # Middle of nowhere in Montana
+        rows = [{
+            "lat_idx": 80, "lon_idx": 50,
+            "count": 100,
+            "dominant_tz": 3,
+            "lat_center": LAT_EDGES[80] + CELL_SIZE / 2,
+            "lon_center": LON_EDGES[50] + CELL_SIZE / 2,
+            "cluster_id": 0,
+        }]
+        cc = pd.DataFrame(rows)
+        info = name_clusters(cc)
+        assert len(info) == 1
+        # Should have 0 cities inside
+        assert info.iloc[0]["n_cities_inside"] == 0

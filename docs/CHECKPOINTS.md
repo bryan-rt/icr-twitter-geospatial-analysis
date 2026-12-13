@@ -144,3 +144,74 @@
 **Open questions:**
 - Some clusters may map to the same city name if they are close but split by the per-timezone
   HDBSCAN run. This is acceptable — later sections can aggregate by name if needed.
+
+## CP3 — Section 4 (Trends and Seasonality)
+
+**What changed:**
+
+*CP2 review fixes:*
+- **A. CLAUDE.md:** Added claim-check step (2b) to Definition of Done. Added `rhythms.py`
+  to code-structure list.
+- **B. Clock validation text:** Rewrote honestly — Eastern and Mountain recover documented
+  offsets; Pacific's best shift is -1 vs documented -2. Added "r at documented offset"
+  column to table. Framed as consistency check, not proof.
+- **C. Stability text:** Reports 0.913 Jaccard (10 vs 15) dropping to 0.439 (25 vs 15);
+  states cluster boundaries are parameter-sensitive.
+- **D. Cluster naming (regions.py):** Rewrote `name_clusters()` to find cities inside or
+  adjacent to cluster cells (within one cell), name after largest, optionally append
+  second-largest. Added `n_cities_inside`, `max_extent_km` columns. Fallback to nearest-city
+  only if no city inside. Renamed "metro" → "region" in labels and text. Added naming test.
+  Regenerated cell_regions.parquet, top-15 table, and cluster map.
+- **E. Fixed literal escapes in markdown cells; crosstab text now quotes 85.0%.
+
+*CP3 content:*
+- **rhythms.py:** New module with `hourly_per_day_avg()`, `daily_totals_cst()`,
+  `weekend_weekday_ratio()`, `daily_volume_ratio()`, `late_night_share()`,
+  `morning_ramp_hour()`, `profile_consistency()`. Core rule: aggregate by
+  (tz_code, is_weekend_local, local_hour, [group]), divide by covered_day_counts n_days,
+  then sum across timezones. Never divide by unique dates.
+- **tests/test_rhythms.py:** 3 tests (hourly avg returns 24 hours, avg positive,
+  volume ratio positive).
+- **Section 4.1 — Daily totals:** 7-day national bar chart with % deviation. Mean 2,023,535
+  tweets/day, range -8.8% to +8.9%. States no trend or weekly cycle estimable from 7 days.
+- **Section 4.2 — Daily cycle:** Weekday vs weekend per-day-avg by local hour. Peak hour 22,
+  trough hour 4 (weekday). 7-day overlay with min Pearson r = 0.954 (Saturday).
+- **Section 4.3 — Weekend effect by tier:** 4-panel weekend/weekday ratio plot. Summary table
+  with WE/WD volume ratio, late-night share (00-03), morning ramp hour per tier.
+- **Section 4.4 — Regional rhythms:** Top-15 region weekday hourly heatmap. WE/WD ratio
+  table per region. Artifact check: mean WE/WD ratio by timezone does NOT sort East-to-West,
+  confirming the per-hour denominators corrected the edge-effect bias from the exploratory
+  analysis.
+
+**Key numbers:**
+- 7-day mean: 2,023,535 tweets/day; range -8.8% to +8.9%.
+- Weekday peak/trough ratio: 13.3; weekend: 11.9.
+- Min day-vs-mean Pearson r: 0.954 (Saturday); mean r: 0.977.
+- Timezone WE/WD ratio order: Pacific < Eastern < Central (no East-to-West artifact).
+- 32/32 tests pass.
+
+**Figures exported:**
+- `figures/daily_totals.png`
+- `figures/daily_cycle.png`
+- `figures/daily_profiles_overlay.png`
+- `figures/weekend_effect_by_tier.png`
+- `figures/regional_rhythms_heatmap.png`
+- `figures/city_clusters_map.png` (updated with "region" labels)
+
+**Claim check:**
+- Clock validation "What this shows": removed "matches the documented offset exactly" for
+  Pacific (best shift is -1 vs doc -2). Now reports r at documented offset (0.969) and
+  frames as consistency check. Changed "r > 0.99" to "r >= 0.97".
+- Daily cycle "What this shows": changed "r > 0.99" to "r > 0.95" (actual min is 0.954).
+  Added peak/trough ratios (13.3, 11.9).
+- Crosstab text: now quotes "85.0%" (actual value) instead of "nearly all".
+- Stability text: now cites specific numbers (0.913, 0.439) instead of "high".
+
+**Deviations from plan:** None.
+
+**Open questions:**
+- The artifact check shows WE/WD ratio does not sort East-to-West (Pacific < Eastern < Central),
+  confirming the corrected denominators work. This should be noted in the Appendix as a resolved
+  concern from the exploratory analysis.
+- Saturday (Jan 12) has the lowest profile correlation (0.954) — this is the first observation
+  day and may have partial-day effects for some zones, but it is still > 0.95.

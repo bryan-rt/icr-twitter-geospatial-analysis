@@ -39,7 +39,6 @@ def compute_cell_counts(df: pd.DataFrame) -> pd.DataFrame:
 
     counts = sub.groupby(["lat_idx", "lon_idx"]).size().reset_index(name="count")
 
-    # Dominant timezone per cell
     tz_counts = (
         sub.groupby(["lat_idx", "lon_idx", "tz_code"])
         .size()
@@ -151,7 +150,6 @@ def stability_check(
     for mcs in sizes:
         runs[mcs] = hdbscan_clusters(cell_counts, min_cluster_size=mcs)
 
-    # Top-10 clusters by tweet count for default (15)
     default_ids = runs[15]
     default_df = cell_counts.copy()
     default_df["cid"] = default_ids
@@ -214,8 +212,6 @@ def _load_us_cities(min_pop: int = 100_000) -> pd.DataFrame:
     gc = geonamescache.GeonamesCache()
     cities = gc.get_cities()
     us_states = gc.get_us_states()
-    # Build admin1code -> state abbreviation mapping
-    # In geonamescache, US admin1codes are 2-letter state abbreviations
     state_abbrevs = set(us_states.keys())
 
     rows = []
@@ -236,15 +232,37 @@ def _load_us_cities(min_pop: int = 100_000) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _city_in_or_adjacent(
+    city_lat: float, city_lon: float,
+    cluster_lats: np.ndarray, cluster_lons: np.ndarray,
+) -> bool:
+    """True if the city falls inside a cluster cell or within one cell of one."""
+    # Cell index of the city
+    city_lat_idx = int(np.searchsorted(LAT_EDGES, city_lat, side="right") - 1)
+    city_lon_idx = int(np.searchsorted(LON_EDGES, city_lon, side="right") - 1)
+
+    # Cluster cell indices
+    c_lat_idxs = np.searchsorted(LAT_EDGES, cluster_lats - CELL_SIZE / 2 + 0.001, side="left")
+    c_lon_idxs = np.searchsorted(LON_EDGES, cluster_lons - CELL_SIZE / 2 + 0.001, side="left")
+
+    lat_diffs = np.abs(c_lat_idxs.astype(int) - city_lat_idx)
+    lon_diffs = np.abs(c_lon_idxs.astype(int) - city_lon_idx)
+    return bool(np.any((lat_diffs <= 1) & (lon_diffs <= 1)))
+
+
 def name_clusters(
     cell_counts: pd.DataFrame,
     min_pop: int = 100_000,
     max_dist_km: float = 75.0,
 ) -> pd.DataFrame:
-    """Name clusters via tweet-weighted centroid -> nearest geonamescache city.
+    """Name clusters using cities inside or adjacent to cluster cells.
 
-    Returns a DataFrame with one row per cluster: cluster_id, cluster_name,
-    centroid_lat, centroid_lon, dominant_tz, n_cells, n_tweets, dist_to_city_km.
+    For each cluster, find geonamescache US cities (pop >= min_pop) located in
+    a cluster cell or within one cell of one. Name = largest such city; append
+    the second-largest if its pop >= 400k or >= 0.5x the largest. Falls back to
+    nearest-city logic if no city is inside/adjacent.
+
+    Returns a DataFrame with one row per cluster.
     """
     us_cities = _load_us_cities(min_pop)
     clustered = cell_counts[cell_counts["cluster_id"] >= 0].copy()
@@ -258,28 +276,71 @@ def name_clusters(
         lon_c = float(np.average(sub["lon_center"].values, weights=weights))
         tz = int(sub["dominant_tz"].iloc[0])
 
-        # Find nearest city
-        best_name = f"Unnamed ({lat_c:.1f}, {lon_c:.1f})"
-        best_dist = np.nan
-        if len(us_cities) > 0:
-            dists = us_cities.apply(
-                lambda r: _haversine_km(lat_c, lon_c, r["lat"], r["lon"]),
-                axis=1,
+        # Max extent: largest pairwise distance between cluster cell centers
+        if len(sub) > 1:
+            coords = sub[["lat_center", "lon_center"]].values
+            pw = cdist(coords, coords, metric="euclidean")
+            # Convert degrees to approx km (rough mid-latitude)
+            max_pair = pw.max()
+            # More precise: use haversine for the max pair
+            i_max, j_max = np.unravel_index(pw.argmax(), pw.shape)
+            max_extent = _haversine_km(
+                coords[i_max, 0], coords[i_max, 1],
+                coords[j_max, 0], coords[j_max, 1],
             )
-            best_idx = dists.idxmin()
-            best_dist = float(dists[best_idx])
-            if best_dist <= max_dist_km:
-                c = us_cities.loc[best_idx]
-                best_name = f"{c['city_name']}, {c['state']} metro"
+        else:
+            max_extent = 0.0
+
+        # Find cities inside or adjacent to cluster cells
+        c_lats = sub["lat_center"].values
+        c_lons = sub["lon_center"].values
+        inside_mask = us_cities.apply(
+            lambda r: _city_in_or_adjacent(r["lat"], r["lon"], c_lats, c_lons),
+            axis=1,
+        )
+        inside_cities = us_cities[inside_mask].sort_values("pop", ascending=False)
+        n_cities_inside = len(inside_cities)
+
+        if n_cities_inside > 0:
+            largest = inside_cities.iloc[0]
+            name = f"{largest['city_name']}, {largest['state']}"
+            if n_cities_inside > 1:
+                second = inside_cities.iloc[1]
+                if second["pop"] >= 400_000 or second["pop"] >= 0.5 * largest["pop"]:
+                    name = f"{largest['city_name']}\u2013{second['city_name']}, {largest['state']}"
+                    if second["state"] != largest["state"]:
+                        name = f"{largest['city_name']}, {largest['state']}\u2013{second['city_name']}, {second['state']}"
+            name += " region"
+            # Distance from centroid to the named city
+            best_dist = _haversine_km(lat_c, lon_c, largest["lat"], largest["lon"])
+        else:
+            # Fallback: nearest city to centroid
+            if len(us_cities) > 0:
+                dists = us_cities.apply(
+                    lambda r: _haversine_km(lat_c, lon_c, r["lat"], r["lon"]),
+                    axis=1,
+                )
+                best_idx = dists.idxmin()
+                best_dist = float(dists[best_idx])
+                if best_dist <= max_dist_km:
+                    c = us_cities.loc[best_idx]
+                    name = f"{c['city_name']}, {c['state']} region"
+                else:
+                    name = f"Unnamed ({lat_c:.1f}, {lon_c:.1f})"
+            else:
+                name = f"Unnamed ({lat_c:.1f}, {lon_c:.1f})"
+                best_dist = np.nan
 
         records.append({
             "cluster_id": cid,
-            "cluster_name": best_name,
+            "cluster_name": name,
             "centroid_lat": round(lat_c, 2),
             "centroid_lon": round(lon_c, 2),
             "dominant_tz": tz,
             "n_cells": int(len(sub)),
             "n_tweets": total,
+            "n_cities_inside": n_cities_inside,
+            "max_extent_km": round(max_extent, 1),
             "dist_to_city_km": round(best_dist, 1),
         })
 

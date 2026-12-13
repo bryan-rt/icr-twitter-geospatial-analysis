@@ -62,6 +62,7 @@ src/twitter_geo/       # importable package: pure functions, docstrings, type hi
   timeutils.py         # CST/local conversion, coverage mask, day-type flags
   grid.py              # bin edges, density grids, cell lookup for tweets
   regions.py           # K-means density tiers, HDBSCAN cities, naming
+  rhythms.py           # per-day averages, daily cycle, weekend effect helpers
   anomalies.py         # leave-one-out baselines, national and regional (share) scoring
   plotting.py          # shared basemap and style helpers
 notebooks/twitter_briefing.ipynb   # the single narrative notebook
@@ -88,6 +89,10 @@ docs/PLAN.md, docs/CHECKPOINTS.md
 ## Definition of done for each checkpoint
 1. `pytest` passes.
 2. Restart the kernel, then "Run All" on the notebook with no errors. **Commit it with outputs.**
+2b. Claim check: after Run All, re-read every "What this shows" and methods paragraph against
+   the actual outputs. Every number, superlative and qualifier ("exactly", "all", "stable",
+   "nearly all") must be literally supported. List each claim you changed in the CHECKPOINTS
+   entry under "Claim check".
 3. Key figures are exported to `figures/`.
 4. Add an entry to `docs/CHECKPOINTS.md` with: what changed; the key numbers produced; any
    deviations from the plan; open questions or concerns for the reviewer.
