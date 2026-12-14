@@ -300,3 +300,88 @@
   NFL-city regions on game days).
 - Saturday's high national profile CV (and low r vs weekly mean) may partly reflect the NFL
   games starting at 15:30 and 19:00 CST that day.
+
+## CP4c — Section 5 corrections (clock rule, performance, all-rows scoring)
+
+**What changed:**
+
+*A. Clock rule (CLAUDE.md):*
+- Added rule: CST-clock analyses (4.1 daily totals, all of Section 5) use ALL 14.26M rows.
+  `in_week` and `covered_day_counts` apply only to local-clock rhythm analyses (4.2–4.4).
+  Reason: `in_week` removes Eastern CST Fri 23:00 and Pacific/Mountain CST Sat 00:00–01:59
+  because those map to local dates outside the Jan 12–18 analysis week.
+
+*B. Performance (ingest.py + anomalies.py):*
+- `ingest.py`: added `cst_day` (integer 0–6), `lat_idx`, `lon_idx` to parquet cache.
+- `anomalies.py`: complete rewrite around hourly cube (642K rows, cached to
+  `data/hourly_cube.parquet`). All LOO computations use vectorized sum/sum-of-squares on
+  7×24 numpy arrays. `gap_mask` vectorized via integer encoding. `regional_share_scores`,
+  `area_share_z`, `null_rate_for_area` all cube-based.
+- **5b runs in 0.2s, 5c in 0.6s** (target was < 60s).
+
+*C. Data completeness check (5.0):*
+- Strict gap detection (obs/LOO < 0.05, LOO mean ≥ 50) on ALL rows finds **0 gaps**.
+- Section 5.0 retitled "Data completeness check" with correction note documenting the
+  `in_week` mistake and its symptoms (Fri 23:00 cliff, near-zero Atlanta share, ±2σ
+  day-boundary spikes).
+- Eastern Fri h23: 56,682 tweets (LOO mean 50,832) — normal.
+- Pacific Sat h00: 19,572 tweets (LOO mean 23,843) — normal.
+
+*D. 4.1 daily totals from all rows:*
+- `daily_totals_cst()` now uses all rows (not in_week).
+- New numbers: mean 2,037,502; Friday −6.6% (was −8.8%), Saturday +0.8% (was −0.5%),
+  Sunday +8.1% (was +8.9%).
+- Friday 16:00–23:29 CST is the dominant weekday anomaly window (peak z = −18.12).
+
+*E. 5b compositional mirror check:*
+- A flagged low is labelled "mirror of <region>" if another region in the same timezone has
+  a flagged high in the same hour whose excess offsets ≥ 50% of the low's deficit.
+- Of 38 flagged lows, 20 are mirrors. Mirrors excluded from "unexplained" list.
+
+*F. 5c external validation:*
+- Game window = kickoff through kickoff + 4 (5 hours) to cover overtime.
+- Area = cells within 50 km of team city (from cube).
+- Null rate: max signed hourly z over non-overlapping 5-hour windows (sliding by 1 hour).
+- Within-tz and national-share results reported side by side.
+- Top-15 overlap: 11 of 15 top highs fall in an NFL game window.
+- Unexplained candidates table: 113 flagged anomalies not in game windows and not mirrors.
+
+*G. 21:00–22:00 check:* All 7 days now have z-scores (no Monday NaN). LA, SF, Dallas: 0/7
+days flagged. High CV from Section 4.4 reflects normal variation, not anomalies.
+
+*H. TODO(numbers) filled:* All markdown cells have numbers from outputs.
+
+**Key numbers (all rows):**
+- National: 672 tests, 168 flagged (65 WD + 103 WE), 0 gaps
+- Regional: 5,040 tests, 163 flagged; tier: 628 tests, 17 flagged
+- Mirrors: 20 of 38 flagged lows
+- NFL: 8/8 (tz-share), 7/8 (national); mean false-alarm rate 0.089
+- Top-15 overlap: 11/15 highs in game windows
+- Unexplained: 113 (of 163 flagged, minus 30 game-matched, minus 20 mirrors)
+- Performance: 5b 0.2s, 5c 0.6s
+- 41/41 tests pass
+
+**Figures exported:**
+- `figures/daily_totals.png` (updated, all rows)
+- `figures/national_anomaly_timeline.png` (updated, no gaps)
+- `figures/regional_anomaly_map.png` (updated)
+- `figures/regional_anomaly_timelines.png` (updated)
+
+**Claim check:**
+
+| Cell | Claim | Output shows | Verdict |
+|------|-------|-------------|---------|
+| 40 | Mean 2,037,502; Fri −6.6%; Sat +0.8%; Sun +8.1% | Matches | PASS |
+| 57 | 0 gaps; E Fri h23 56,682 (LOO 50,832); P Sat h00 19,572 (LOO 23,843) | Matches | PASS |
+| 61 | 672 tests, 168 flagged (65 WD + 103 WE), 0 gaps, 18 WD windows | Matches | PASS |
+| 66 | 5,040 tests, 163 flagged; 148 national; 84 common; 38 lows, 20 mirrors; 628/17 tier | Matches | PASS |
+| 70 | 8/8 tz, 7/8 national; FAR 0.089; 11/15 overlap; 0/7 h21 flagged; 163/30/20/113 | Matches | PASS |
+| 72 | Minute=0 3.5%, Second=0 −0.5% | Matches | PASS |
+
+All 35 detailed claims checked — 0 failures.
+
+**Deviations from plan:** None.
+
+**Open questions:**
+- The 113 unexplained flagged anomalies may include weekday/weekend rhythm effects not
+  captured by the LOO framework. The Appendix (CP5) should discuss this.

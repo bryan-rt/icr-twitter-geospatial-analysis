@@ -53,11 +53,11 @@ def hourly_per_day_avg(
 def daily_totals_cst(df: pd.DataFrame) -> pd.DataFrame:
     """Tweets per CST date — all 7 CST days are complete.
 
+    Uses ALL rows (the CST window is complete for every timezone).
     Returns DataFrame with cst_date, tz_code (or 'all'), count.
     """
-    sub = df[df["in_week"]].copy()
-    by_tz = sub.groupby(["cst_date", "tz_code"]).size().reset_index(name="count")
-    national = sub.groupby("cst_date").size().reset_index(name="count")
+    by_tz = df.groupby(["cst_date", "tz_code"]).size().reset_index(name="count")
+    national = df.groupby("cst_date").size().reset_index(name="count")
     national["tz_code"] = "all"
     return pd.concat([by_tz, national], ignore_index=True)
 
