@@ -1,0 +1,5 @@
+game,cst_date,kickoff_cst,away_team,away_city,away_lat,away_lon,home_team,home_city,home_lat,home_lon,source
+"Ravens at Broncos",2013-01-12,15:30,Ravens,Baltimore,39.2904,-76.6122,Broncos,Denver,39.7392,-104.9903,atlantafalcons.com divisional schedule
+"Packers at 49ers",2013-01-12,19:00,Packers,Green Bay,44.5133,-88.0133,49ers,San Francisco,37.7749,-122.4194,atlantafalcons.com divisional schedule
+"Seahawks at Falcons",2013-01-13,12:00,Seahawks,Seattle,47.6062,-122.3321,Falcons,Atlanta,33.7490,-84.3880,atlantafalcons.com divisional schedule
+"Texans at Patriots",2013-01-13,15:30,Texans,Houston,29.7604,-95.3698,Patriots,Boston,42.3601,-71.0589,atlantafalcons.com divisional schedule

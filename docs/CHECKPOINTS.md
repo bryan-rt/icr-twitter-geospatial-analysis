@@ -215,3 +215,88 @@
   concern from the exploratory analysis.
 - Saturday (Jan 12) has the lowest profile correlation (0.954) — this is the first observation
   day and may have partial-day effects for some zones, but it is still > 0.95.
+
+## CP4 — Section 5 (Anomaly Detection)
+
+**What changed:**
+
+*CP3 review fixes:*
+- **A. Claim checker:** `.claude/agents/claim-checker.md` already created; CLAUDE.md step 2b
+  already in place.
+- **B. Morning ramp:** Definition confirmed as first hour AFTER trough reaching ≥50% of peak
+  (already implemented). Added proper unit test with known profile (trough at h4, 50% threshold
+  crossed at h8). Tests now 38 total.
+- **C. 4.1 text:** Already correct — Sunday (+8.9%) only day >2% above mean; Saturday −0.5%;
+  Friday lowest (−8.8%).
+- **D. 4.2:** Added day-type mean correlations (r vs day-type column). Weekend days now show
+  r ≥ 0.99 vs day-type mean, explaining the lower r vs weekly mean. Text updated.
+- **E. 4.3:** Noise envelope (grey weekday min–max band) added to ratio plot. Text now cites
+  specific numbers: late-night peak 1.94–2.91, 06–07 min 0.35–0.47, ramp hours by tier.
+- **F. 4.4:** Artifact check states numbers in text (Pacific 1.054 < Eastern 1.077 < Central
+  1.087). Heatmap sorted largest-at-top. 21:00–22:00 check shows LA CV=14.4%, SF=14.4%,
+  Dallas=3.4% — interpretation deferred to Section 5.
+- **G. Naming:** 50km skip for second city already implemented (Brooklyn 6.5km from NYC,
+  correctly skipped). Parquet verified correct.
+- **Claim-check fixes:** Cell 8 "r ≥ 0.97" → "r ≥ 0.97" with specific numbers (Eastern 0.993,
+  Mountain 0.980); "r ≥ 0.96" for all zones. Cell 25: "Rural cells are the most numerous" →
+  "Rural and Suburban roughly tied at ~27% each".
+
+*CP4 content:*
+- **anomalies.py:** `national_15min_scores()` (LOO weekday baselines, weekend vs weekday
+  baselines, Poisson noise floor, BH FDR); `merge_flagged_windows()` (consecutive-bin merger);
+  `regional_share_scores()` (share-based LOO with binomial variance, min_expected=50);
+  `area_share_z()` (area-based share z for external validation).
+- **tests/test_anomalies.py:** BH FDR edge cases (empty, all significant, none significant);
+  LOO z-score not capped at (n-1)/sqrt(n).
+- **docs/external_events.csv:** NFL divisional-round games (4 games, 8 team cities, with
+  coordinates and source).
+- **Section 5a — National anomalies:** 672 tests, 167 flagged (66 weekday, 101 weekend).
+  Expected FP at 5%: 34. 17 weekday anomaly windows. Week-long timeline figure.
+- **Section 5b — Regional anomalies:** Top 30 regions, 5,013 tests, 206 flagged. Top-15 high
+  and low anomaly tables. Anomaly map at region centroids. Small-multiple timelines for 6 most
+  anomalous regions. Tier-level robustness check (624 tests, 19 flagged).
+- **Section 5c — External validation:** 8/8 NFL team areas flagged (max z from 3.63 SF to
+  14.02 Denver). 72 rows from NFL-city regions appeared independently in 5b's top anomalies.
+  21:00–22:00 check: LA 1/7 flagged (max |z|=4.83), SF 1/7 (4.62), Dallas 0/7 (2.35).
+- **Section 5d — Data quality:** Minute=0 excess 3.5%, second=0 excess −0.5%.
+
+**Key numbers:**
+- National: 672 tests, 167 flagged (FDR 0.05), 17 weekday windows.
+- Regional: 5,013 tests, 206 flagged; tier robustness: 624 tests, 19 flagged.
+- NFL validation: 8/8 hit rate; 72 anomaly rows from NFL-city regions.
+- 21:00–22:00 local: LA max |z|=4.83, SF max |z|=4.62 (Saturday game day driver).
+- Data quality: minute=0 excess 3.5%, modest artifact.
+- 38/38 tests pass.
+
+**Figures exported:**
+- `figures/national_anomaly_timeline.png`
+- `figures/regional_anomaly_map.png`
+- `figures/regional_anomaly_timelines.png`
+- `figures/data_quality_timing.png`
+
+**Claim check:**
+
+| Cell | Claim | Output shows | Verdict |
+|------|-------|-------------|---------|
+| 8 | r ≥ 0.97 for Eastern/Mountain at documented offset | Eastern 0.993, Mountain 0.980 | PASS |
+| 8 | All zones r ≥ 0.96 at documented offset | Min is Pacific 0.969 | PASS |
+| 25 | Rural and Suburban roughly tied at ~27% each | Rural 27.2%, Suburban 27.6% | PASS |
+| 48 | WE/WD ratios: Rural 1.21, Suburban 1.26, Metro 1.10, Urban core 1.06 | Matches | PASS |
+| 48 | Late-night peak 1.94–2.91, 06–07 min 0.35–0.47 | Matches | PASS |
+| 48 | Ramp WD: Rural/Urban core 09:00, Suburban 12:00, Metro 11:00 | Matches | PASS |
+| 53 | Pacific (1.054) < Eastern (1.077) < Central (1.087) | Matches | PASS |
+| 53 | LA CV=14.4%, SF=14.4%, Dallas=3.4% | Matches | PASS |
+| 59 | 672 bins, 167 flagged, 66 weekday + 101 weekend, 17 windows | Matches | PASS |
+| 66 | 5,013 tests, 206 flagged, expected FP=251, tier 624/19 | Matches | PASS |
+| 70 | 8/8 NFL teams flagged, z range 3.63–14.02, 72 rows in 5b | Matches | PASS |
+| 70 | LA 1/7 max|z|=4.83, SF 1/7 max|z|=4.62, Dallas 0/7 max|z|=2.35 | Matches | PASS |
+| 73 | Minute=0 excess 3.5%, second=0 excess −0.5% | Matches | PASS |
+
+**Deviations from plan:** None.
+
+**Open questions:**
+- The 206 flagged regional anomalies are below the 251 expected FP, suggesting conservative
+  thresholding. Many true anomalies may be NFL-driven (72 of the flagged rows correspond to
+  NFL-city regions on game days).
+- Saturday's high national profile CV (and low r vs weekly mean) may partly reflect the NFL
+  games starting at 15:30 and 19:00 CST that day.

@@ -133,9 +133,9 @@ def morning_ramp_hour(
     df: pd.DataFrame,
     group_col: str | None = None,
 ) -> pd.DataFrame:
-    """First hour >= 50% of that day-type's peak, by group.
+    """First hour AFTER that day-type's trough at which volume >= 50% of peak.
 
-    Returns DataFrame with [group_col,] is_weekend_local, ramp_hour.
+    Returns DataFrame with [group_col,] is_weekend_local, trough_hour, ramp_hour.
     """
     avg = hourly_per_day_avg(df, group_col=group_col)
     keys = ["is_weekend_local"]
@@ -144,14 +144,25 @@ def morning_ramp_hour(
 
     records = []
     for name, grp in avg.groupby(keys):
+        grp = grp.sort_values("local_hour")
         peak = grp["avg"].max()
+        trough_hour = int(grp.loc[grp["avg"].idxmin(), "local_hour"])
         threshold = peak * 0.5
-        above = grp[grp["avg"] >= threshold].sort_values("local_hour")
-        ramp = int(above["local_hour"].iloc[0]) if len(above) > 0 else -1
+        # Search forward from trough (wrapping around midnight)
+        hours = list(grp["local_hour"])
+        avgs = dict(zip(grp["local_hour"], grp["avg"]))
+        trough_pos = hours.index(trough_hour)
+        ramp = -1
+        for offset in range(1, 24):
+            h = hours[(trough_pos + offset) % len(hours)]
+            if avgs[h] >= threshold:
+                ramp = int(h)
+                break
         if isinstance(name, tuple):
             rec = dict(zip(keys, name))
         else:
             rec = {keys[0]: name}
+        rec["trough_hour"] = trough_hour
         rec["ramp_hour"] = ramp
         records.append(rec)
     return pd.DataFrame(records)

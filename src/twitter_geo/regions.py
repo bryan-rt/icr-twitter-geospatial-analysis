@@ -304,12 +304,22 @@ def name_clusters(
         if n_cities_inside > 0:
             largest = inside_cities.iloc[0]
             name = f"{largest['city_name']}, {largest['state']}"
-            if n_cities_inside > 1:
-                second = inside_cities.iloc[1]
-                if second["pop"] >= 400_000 or second["pop"] >= 0.5 * largest["pop"]:
+            # Find second city: skip cities within 50 km of the primary (boroughs/neighbourhoods)
+            second = None
+            for _, candidate in inside_cities.iloc[1:].iterrows():
+                dist_to_primary = _haversine_km(
+                    largest["lat"], largest["lon"], candidate["lat"], candidate["lon"]
+                )
+                if dist_to_primary < 50:
+                    continue
+                if candidate["pop"] >= 400_000 or candidate["pop"] >= 0.5 * largest["pop"]:
+                    second = candidate
+                    break
+            if second is not None:
+                if second["state"] == largest["state"]:
                     name = f"{largest['city_name']}\u2013{second['city_name']}, {largest['state']}"
-                    if second["state"] != largest["state"]:
-                        name = f"{largest['city_name']}, {largest['state']}\u2013{second['city_name']}, {second['state']}"
+                else:
+                    name = f"{largest['city_name']}, {largest['state']}\u2013{second['city_name']}, {second['state']}"
             name += " region"
             # Distance from centroid to the named city
             best_dist = _haversine_km(lat_c, lon_c, largest["lat"], largest["lon"])

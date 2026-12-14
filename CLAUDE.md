@@ -89,10 +89,9 @@ docs/PLAN.md, docs/CHECKPOINTS.md
 ## Definition of done for each checkpoint
 1. `pytest` passes.
 2. Restart the kernel, then "Run All" on the notebook with no errors. **Commit it with outputs.**
-2b. Claim check: after Run All, re-read every "What this shows" and methods paragraph against
-   the actual outputs. Every number, superlative and qualifier ("exactly", "all", "stable",
-   "nearly all") must be literally supported. List each claim you changed in the CHECKPOINTS
-   entry under "Claim check".
+2b. Claim check: after Run All, invoke the claim-checker subagent
+   (`.claude/agents/claim-checker.md`), fix every flagged claim, re-run until clean, and
+   paste its final table into the CHECKPOINTS entry under "Claim check".
 3. Key figures are exported to `figures/`.
 4. Add an entry to `docs/CHECKPOINTS.md` with: what changed; the key numbers produced; any
    deviations from the plan; open questions or concerns for the reviewer.
