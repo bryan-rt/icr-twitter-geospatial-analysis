@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from twitter_geo.grid import assign_cell_indices
 from twitter_geo.timeutils import TZ_OFFSET_HOURS, coverage_mask, in_analysis_week
 
 DATASET_URL = (
@@ -18,7 +19,7 @@ DATASET_URL = (
 PARQUET_NAME = "tweets.parquet"
 ZIP_NAME = "twitter geospatial data.zip"
 
-_REQUIRED_COLS = {"covered", "in_week"}
+_REQUIRED_COLS = {"covered", "in_week", "lat_idx", "lon_idx", "cst_day"}
 
 
 def download_dataset(dest_dir: str | Path) -> Path:
@@ -97,6 +98,12 @@ def _build_df(zip_path: Path) -> pd.DataFrame:
     # Coverage and analysis-week flags
     df["covered"] = coverage_mask(df)
     df["in_week"] = in_analysis_week(df)
+
+    # Cell indices for the 0.25° grid
+    df = assign_cell_indices(df)
+
+    # Integer day index: 0 = Sat Jan 12, …, 6 = Fri Jan 18
+    df["cst_day"] = (df["cst_ts"].dt.day - 12).astype("int8")
 
     return df
 

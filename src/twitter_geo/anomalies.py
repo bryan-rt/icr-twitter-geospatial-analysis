@@ -1,13 +1,34 @@
 """Leave-one-out baselines, national and regional (share) anomaly scoring.
 
-All anomaly work uses CST clock and in_week rows.
+All anomaly work uses CST clock and ALL rows — the CST window is complete
+for every timezone.  ``in_week`` and ``covered_day_counts`` apply only to
+local-clock rhythm analyses (Sections 4.2–4.4).
 """
 
 from __future__ import annotations
 
+import datetime
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
+
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+HOURLY_CUBE_PARQUET = "hourly_cube.parquet"
+
+DAY_TO_DATE: dict[int, datetime.date] = {
+    d: datetime.date(2013, 1, 12 + d) for d in range(7)
+}
+DATE_TO_DAY: dict[datetime.date, int] = {v: k for k, v in DAY_TO_DATE.items()}
+
+# Weekend/weekday by cst_day index (0 = Sat Jan 12, 1 = Sun Jan 13)
+WEEKEND_DAYS: frozenset[int] = frozenset({0, 1})
+WEEKDAY_DAYS: frozenset[int] = frozenset({2, 3, 4, 5, 6})
 
 
 # ---------------------------------------------------------------------------
@@ -27,8 +48,122 @@ def _bh_fdr(pvals: np.ndarray, q: float = 0.05) -> np.ndarray:
         return np.zeros(n, dtype=bool)
     max_k = np.max(np.where(passing)[0])
     significant = np.zeros(n, dtype=bool)
-    significant[sorted_idx[:max_k + 1]] = True
+    significant[sorted_idx[: max_k + 1]] = True
     return significant
+
+
+def _to_7x24(df: pd.DataFrame, count_col: str = "n") -> np.ndarray:
+    """Pivot a (cst_day, cst_hour, count) DataFrame into a 7×24 float64 array."""
+    if len(df) == 0:
+        return np.zeros((7, 24), dtype=np.float64)
+    agg = df.groupby(["cst_day", "cst_hour"])[count_col].sum()
+    arr = np.zeros((7, 24), dtype=np.float64)
+    for (d, h), v in agg.items():
+        arr[int(d), int(h)] = v
+    return arr
+
+
+def _gap_mask_7x24(gaps: pd.DataFrame | None, tz_code: int | None = None) -> np.ndarray:
+    """Build a 7×24 boolean gap mask from the gaps DataFrame."""
+    mask = np.zeros((7, 24), dtype=bool)
+    if gaps is None or len(gaps) == 0:
+        return mask
+    sub = gaps if tz_code is None else gaps[gaps["tz_code"] == tz_code]
+    for _, row in sub.iterrows():
+        mask[int(row["cst_day"]), int(row["cst_hour"])] = True
+    return mask
+
+
+def _loo_share_z(
+    region_7x24: np.ndarray,
+    denom_7x24: np.ndarray,
+    min_expected: int = 50,
+    gap_mask_7x24: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Vectorized LOO z-scores for share = region/denom.
+
+    Returns (z, shares, loo_mean) each 7×24.  NaN where data is insufficient.
+    """
+    if gap_mask_7x24 is None:
+        gap_mask_7x24 = np.zeros((7, 24), dtype=bool)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        shares = np.where(denom_7x24 > 0, region_7x24 / denom_7x24, 0.0)
+
+    # Per-hour sums over non-gap days
+    masked = np.where(~gap_mask_7x24, shares, np.nan)
+    n_valid = np.sum(~gap_mask_7x24, axis=0)                 # (24,)
+    sum_h = np.nansum(masked, axis=0)                         # (24,)
+    sum_sq_h = np.nansum(masked ** 2, axis=0)                 # (24,)
+
+    is_self_valid = (~gap_mask_7x24).astype(np.float64)       # (7, 24)
+    loo_n = n_valid[np.newaxis, :] - is_self_valid             # (7, 24)
+    loo_sum = sum_h[np.newaxis, :] - np.where(~gap_mask_7x24, shares, 0.0)
+    loo_sum_sq = sum_sq_h[np.newaxis, :] - np.where(~gap_mask_7x24, shares ** 2, 0.0)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        loo_mean = loo_sum / loo_n
+        loo_var = (loo_sum_sq - loo_n * loo_mean ** 2) / np.maximum(loo_n - 1, 1)
+    loo_var = np.maximum(np.where(np.isfinite(loo_var), loo_var, 0.0), 0.0)
+
+    p = np.maximum(np.where(np.isfinite(loo_mean), loo_mean, 0.0), 1e-10)
+    binom_var = p * (1 - p) / np.maximum(denom_7x24, 1)
+    sigma = np.sqrt(loo_var + binom_var)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = (shares - loo_mean) / sigma
+
+    invalid = (
+        gap_mask_7x24
+        | (loo_n < 2)
+        | ~np.isfinite(z)
+        | ~np.isfinite(loo_mean)
+        | (loo_mean * denom_7x24 < min_expected)
+    )
+    z = np.where(invalid, np.nan, z)
+    loo_mean_out = np.where(invalid, np.nan, loo_mean)
+
+    return z, shares, loo_mean_out
+
+
+# ---------------------------------------------------------------------------
+# Cube building
+# ---------------------------------------------------------------------------
+
+def build_hourly_cube(
+    df: pd.DataFrame,
+    dest_dir: str | Path = "data",
+) -> pd.DataFrame:
+    """Build cell-level hourly cube from ALL rows, cached to parquet.
+
+    Cube columns: lat_idx, lon_idx, tz_code, cst_day, cst_hour, n.
+    Only in-grid rows (lat_idx >= 0) are included.
+    """
+    dest_dir = Path(dest_dir)
+    mask = (df["lat_idx"] >= 0) & (df["lon_idx"] >= 0)
+    cube = (
+        df.loc[mask]
+        .groupby(["lat_idx", "lon_idx", "tz_code", "cst_day", "cst_hour"])
+        .size()
+        .reset_index(name="n")
+    )
+    cube["lat_idx"] = cube["lat_idx"].astype(np.int32)
+    cube["lon_idx"] = cube["lon_idx"].astype(np.int32)
+    cube["tz_code"] = cube["tz_code"].astype(np.int8)
+    cube["cst_day"] = cube["cst_day"].astype(np.int8)
+    cube["cst_hour"] = cube["cst_hour"].astype(np.int8)
+    cube["n"] = cube["n"].astype(np.int32)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    cube.to_parquet(dest_dir / HOURLY_CUBE_PARQUET, index=False)
+    return cube
+
+
+def load_hourly_cube(dest_dir: str | Path = "data") -> pd.DataFrame:
+    """Load cached hourly cube."""
+    p = Path(dest_dir) / HOURLY_CUBE_PARQUET
+    if p.exists():
+        return pd.read_parquet(p)
+    raise FileNotFoundError(f"Hourly cube not found at {p}")
 
 
 # ---------------------------------------------------------------------------
@@ -36,90 +171,98 @@ def _bh_fdr(pvals: np.ndarray, q: float = 0.05) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 def detect_collection_gaps(
-    df: pd.DataFrame,
-    threshold: float = 0.3,
+    data: pd.DataFrame,
+    threshold: float = 0.05,
     min_loo_mean: int = 50,
 ) -> pd.DataFrame:
-    """Detect (tz_code, cst_date, cst_hour) bins depleted by collection gaps.
+    """Detect (tz_code, cst_day, cst_hour) bins depleted by collection gaps.
 
-    A bin is flagged as a gap when it has zero tweets or its count is < threshold
-    times the LOO mean of the same (tz_code, hour) on other days, with the LOO
-    mean exceeding min_loo_mean.
+    Accepts either an hourly cube (has ``n`` column) or a raw DataFrame.
+    Uses ALL rows (no in_week filter when given a cube built from all rows).
 
-    Returns DataFrame with tz_code, cst_date, cst_hour, obs, loo_mean, ratio.
+    Returns DataFrame with tz_code, cst_day, cst_hour, cst_date, obs, loo_mean, ratio.
     """
-    sub = df[df["in_week"]].copy()
-    dates = sorted(sub["cst_date"].unique())
+    if "n" in data.columns:
+        tz_hourly = (
+            data.groupby(["tz_code", "cst_day", "cst_hour"])["n"]
+            .sum()
+            .reset_index()
+        )
+    else:
+        d = data.copy()
+        if "cst_day" not in d.columns:
+            d["cst_day"] = (d["cst_ts"].dt.day - 12).astype(int)
+        tz_hourly = (
+            d.groupby(["tz_code", "cst_day", "cst_hour"])
+            .size()
+            .reset_index(name="n")
+        )
 
-    hourly = (
-        sub.groupby(["tz_code", "cst_date", "cst_hour"])
-        .size()
-        .reset_index(name="n")
-    )
+    tz_codes = sorted(tz_hourly["tz_code"].unique())
     idx = pd.MultiIndex.from_product(
-        [sorted(sub["tz_code"].unique()), dates, range(24)],
-        names=["tz_code", "cst_date", "cst_hour"],
+        [tz_codes, range(7), range(24)],
+        names=["tz_code", "cst_day", "cst_hour"],
     )
-    hourly = hourly.set_index(["tz_code", "cst_date", "cst_hour"]).reindex(
-        idx, fill_value=0
-    ).reset_index()
+    tz_hourly = (
+        tz_hourly.set_index(["tz_code", "cst_day", "cst_hour"])
+        .reindex(idx, fill_value=0)
+        .reset_index()
+    )
 
-    records = []
-    for tz in hourly["tz_code"].unique():
-        tz_data = hourly[hourly["tz_code"] == tz]
-        for _, row in tz_data.iterrows():
-            d, h, obs = row["cst_date"], row["cst_hour"], row["n"]
-            others = tz_data[(tz_data["cst_date"] != d) & (tz_data["cst_hour"] == h)]["n"]
-            loo = others.mean()
-            if loo > min_loo_mean:
-                ratio = obs / loo
-                if ratio < threshold:
-                    records.append({
-                        "tz_code": int(tz),
-                        "cst_date": d,
-                        "cst_hour": int(h),
-                        "obs": int(obs),
-                        "loo_mean": round(float(loo), 0),
-                        "ratio": round(float(ratio), 3),
-                    })
+    records: list[dict] = []
+    for tz in tz_codes:
+        arr = _to_7x24(tz_hourly[tz_hourly["tz_code"] == tz])
+        sum_h = arr.sum(axis=0, keepdims=True)
+        loo_mean = (sum_h - arr) / 6.0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ratio = np.where(loo_mean > 0, arr / loo_mean, np.inf)
+        gap = (loo_mean >= min_loo_mean) & (ratio < threshold)
+        days, hours = np.where(gap)
+        for d_i, h_i in zip(days, hours):
+            records.append({
+                "tz_code": int(tz),
+                "cst_day": int(d_i),
+                "cst_hour": int(h_i),
+                "cst_date": DAY_TO_DATE[int(d_i)],
+                "obs": int(arr[d_i, h_i]),
+                "loo_mean": round(float(loo_mean[d_i, h_i]), 0),
+                "ratio": round(float(ratio[d_i, h_i]), 3),
+            })
+
+    _GAP_COLS = ["tz_code", "cst_day", "cst_hour", "cst_date", "obs", "loo_mean", "ratio"]
+    if not records:
+        return pd.DataFrame(columns=_GAP_COLS)
     return pd.DataFrame(records)
 
 
 def gap_mask(df: pd.DataFrame, gaps: pd.DataFrame | None = None) -> pd.Series:
     """Boolean mask: True for tweets inside detected collection-gap bins.
 
-    If gaps is None, calls detect_collection_gaps(df) to find them.
+    Vectorized via integer-encoded key matching.
     """
-    if gaps is None:
-        gaps = detect_collection_gaps(df)
-    if len(gaps) == 0:
+    if gaps is None or len(gaps) == 0:
         return pd.Series(False, index=df.index)
-    gap_set = set(
-        zip(gaps["tz_code"], gaps["cst_date"].astype(str), gaps["cst_hour"])
+    cst_day = df["cst_day"] if "cst_day" in df.columns else (df["cst_ts"].dt.day - 12)
+    gap_code = (
+        gaps["tz_code"].astype(int) * 10000
+        + gaps["cst_day"].astype(int) * 100
+        + gaps["cst_hour"].astype(int)
     )
-    return pd.Series(
-        [
-            (tz, str(d), h) in gap_set
-            for tz, d, h in zip(df["tz_code"], df["cst_date"], df["cst_hour"])
-        ],
-        index=df.index,
+    df_code = (
+        df["tz_code"].astype(int) * 10000
+        + cst_day.astype(int) * 100
+        + df["cst_hour"].astype(int)
     )
+    return df_code.isin(gap_code.values)
 
 
 def gap_slot_mask(scores: pd.DataFrame, gaps: pd.DataFrame) -> pd.Series:
-    """Boolean mask for 15-min score rows that fall inside gap bins."""
+    """Boolean mask for 15-min score rows that fall inside gap hour bins."""
     if len(gaps) == 0:
         return pd.Series(False, index=scores.index)
-    gap_set = set(
-        zip(gaps["cst_date"].astype(str), gaps["cst_hour"])
-    )
-    return pd.Series(
-        [
-            (str(d), h) in gap_set
-            for d, h in zip(scores["cst_date"], scores["cst_hour"])
-        ],
-        index=scores.index,
-    )
+    gap_code = gaps["cst_day"].astype(int) * 100 + gaps["cst_hour"].astype(int)
+    score_code = scores["cst_day"].astype(int) * 100 + scores["cst_hour"].astype(int)
+    return score_code.isin(gap_code.values)
 
 
 # ---------------------------------------------------------------------------
@@ -130,130 +273,122 @@ def national_15min_scores(
     df: pd.DataFrame,
     gaps: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Score national tweet counts in 15-minute CST bins using LOO baselines.
+    """Score national tweet counts in 15-min CST bins using LOO baselines.
 
-    Gap bins are excluded from LOO baselines and flagged as gap=True.
-    Weekdays are scored against other weekdays. Weekend days are scored against
-    the weekday baseline (labelled 'weekend vs weekday baseline').
+    Uses ALL rows (no in_week filter).  Builds a compact (7, 96) array
+    internally — the only touch of the 14M-row frame is one groupby.
 
-    Returns DataFrame with columns: cst_date, slot, cst_hour, cst_minute,
-    count, is_weekend, loo_mean, loo_std, sigma, z, p_two_sided, flagged, gap.
+    Weekdays are scored LOO against other weekdays.  Weekend days are
+    scored against the full weekday baseline (not LOO).
     """
-    sub = df[df["in_week"]].copy()
-    sub["cst_minute"] = sub["cst_ts"].dt.minute
-    sub["slot"] = sub["cst_hour"] * 4 + sub["cst_minute"] // 15
-    sub["cst_dow"] = sub["cst_ts"].dt.day_of_week
-    sub["is_weekend_cst"] = sub["cst_dow"].isin([5, 6])
+    sub = df
+    if "cst_day" not in sub.columns:
+        sub = sub.copy()
+        sub["cst_day"] = (sub["cst_ts"].dt.day - 12).astype(int)
 
-    # Detect gaps if not provided
-    if gaps is None:
-        gaps = detect_collection_gaps(df)
-
-    # Build gap set at 15-min level: any slot in a gap hour is a gap slot
-    gap_set = set()
-    for _, g in gaps.iterrows():
-        for s in range(int(g["cst_hour"]) * 4, int(g["cst_hour"]) * 4 + 4):
-            gap_set.add((str(g["cst_date"]), s))
-
-    counts = (
-        sub.groupby(["cst_date", "slot", "is_weekend_cst"])
+    slot = sub["cst_hour"] * 4 + sub["cst_ts"].dt.minute // 15
+    cube_15 = (
+        pd.DataFrame({"cst_day": sub["cst_day"], "slot": slot})
+        .groupby(["cst_day", "slot"])
         .size()
         .reset_index(name="count")
     )
-    counts["cst_hour"] = counts["slot"] // 4
-    counts["cst_minute"] = (counts["slot"] % 4) * 15
 
-    weekday_counts = counts[~counts["is_weekend_cst"]]
-    weekend_counts = counts[counts["is_weekend_cst"]]
+    # Pivot to (7, 96) array
+    arr = np.zeros((7, 96), dtype=np.float64)
+    for _, row in cube_15.iterrows():
+        arr[int(row["cst_day"]), int(row["slot"])] = row["count"]
 
-    wd_pivot = weekday_counts.pivot_table(
-        index="slot", columns="cst_date", values="count", fill_value=0
-    )
+    # Detect gaps if needed
+    if gaps is None:
+        gaps = detect_collection_gaps(df)
 
-    results = []
+    # Gap mask at slot level: a gap hour affects all 4 slots in it
+    gap96 = np.zeros((7, 96), dtype=bool)
+    for _, g in gaps.iterrows():
+        d, h = int(g["cst_day"]), int(g["cst_hour"])
+        gap96[d, h * 4 : h * 4 + 4] = True
 
-    # Score weekdays (LOO against other weekdays, excluding gap slots)
-    for date in wd_pivot.columns:
-        is_gap_day_cache = {}
-        for slot in wd_pivot.index:
-            observed = int(wd_pivot.at[slot, date])
-            is_gap = (str(date), slot) in gap_set
+    # --- Compute LOO z-scores ---
+    wd_idx = np.array(sorted(WEEKDAY_DAYS))   # [2, 3, 4, 5, 6]
+    we_idx = np.array(sorted(WEEKEND_DAYS))   # [0, 1]
 
-            # LOO: exclude gap slots from baseline
-            other_cols = [c for c in wd_pivot.columns if c != date]
-            valid_others = []
-            for c in other_cols:
-                if (str(c), slot) not in gap_set:
-                    valid_others.append(wd_pivot.at[slot, c])
+    z_all = np.full((7, 96), np.nan)
+    lm_all = np.full((7, 96), np.nan)
+    lv_all = np.full((7, 96), np.nan)
+    sg_all = np.full((7, 96), np.nan)
 
-            if len(valid_others) < 2:
-                loo_mean_val = np.nan
-                loo_var_val = np.nan
-                sigma_val = np.nan
-                z_val = np.nan
-            else:
-                loo_mean_val = np.mean(valid_others)
-                loo_var_val = np.var(valid_others, ddof=1)
-                sigma_val = np.sqrt(loo_var_val + max(observed, 1))
-                z_val = (observed - loo_mean_val) / sigma_val if sigma_val > 0 else np.nan
+    # Weekday LOO: precompute per-slot sums over non-gap weekdays
+    wd_arr = arr[wd_idx, :]                    # (5, 96)
+    wd_gap = gap96[wd_idx, :]                  # (5, 96)
+    wd_masked = np.where(~wd_gap, wd_arr, np.nan)
+    wd_sum = np.nansum(wd_masked, axis=0)      # (96,)
+    wd_sum_sq = np.nansum(wd_masked ** 2, axis=0)
+    wd_n = np.sum(~wd_gap, axis=0)            # (96,)
 
-            results.append({
-                "cst_date": date,
-                "slot": slot,
-                "cst_hour": slot // 4,
-                "cst_minute": (slot % 4) * 15,
-                "count": observed,
-                "is_weekend": False,
-                "loo_mean": round(float(loo_mean_val), 1) if not np.isnan(loo_mean_val) else np.nan,
-                "loo_std": round(float(np.sqrt(loo_var_val)), 1) if not np.isnan(loo_var_val) else np.nan,
-                "sigma": round(float(sigma_val), 1) if not np.isnan(sigma_val) else np.nan,
-                "z": round(float(z_val), 3) if not np.isnan(z_val) else np.nan,
-                "label": "weekday LOO",
-                "gap": is_gap,
-            })
+    for local_i, day_i in enumerate(wd_idx):
+        obs = arr[day_i, :]
+        is_valid = ~wd_gap[local_i, :]
+        loo_n = wd_n - is_valid.astype(int)
+        loo_s = wd_sum - np.where(is_valid, wd_arr[local_i, :], 0.0)
+        loo_ss = wd_sum_sq - np.where(is_valid, wd_arr[local_i, :] ** 2, 0.0)
 
-    # Score weekend days against weekday baseline (excluding gap slots)
-    # Build weekday baseline from non-gap slots
-    for _, row in weekend_counts.iterrows():
-        date = row["cst_date"]
-        slot = row["slot"]
-        observed = int(row["count"])
-        is_gap = (str(date), slot) in gap_set
+        with np.errstate(divide="ignore", invalid="ignore"):
+            lm = loo_s / loo_n
+            lv = (loo_ss - loo_n * lm ** 2) / np.maximum(loo_n - 1, 1)
+        lv = np.maximum(np.where(np.isfinite(lv), lv, 0.0), 0.0)
+        sig = np.sqrt(lv + np.maximum(obs, 1))
+        z = np.where((sig > 0) & (loo_n >= 2) & np.isfinite(lm), (obs - lm) / sig, np.nan)
 
-        valid_wd = []
-        for c in wd_pivot.columns:
-            if (str(c), slot) not in gap_set:
-                valid_wd.append(wd_pivot.at[slot, c] if slot in wd_pivot.index else 0)
+        z_all[day_i] = z
+        lm_all[day_i] = np.where(loo_n >= 2, lm, np.nan)
+        lv_all[day_i] = np.where(loo_n >= 2, lv, np.nan)
+        sg_all[day_i] = np.where(loo_n >= 2, sig, np.nan)
 
-        if len(valid_wd) < 2:
-            loo_mean_val = np.nan
-            loo_var_val = np.nan
-            sigma_val = np.nan
-            z_val = np.nan
-        else:
-            loo_mean_val = np.mean(valid_wd)
-            loo_var_val = np.var(valid_wd, ddof=1)
-            sigma_val = np.sqrt(loo_var_val + max(observed, 1))
-            z_val = (observed - loo_mean_val) / sigma_val if sigma_val > 0 else np.nan
+    # Weekend vs weekday baseline (use full weekday set, not LOO)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        wd_base_mean = wd_sum / wd_n
+        wd_base_var = (wd_sum_sq - wd_n * wd_base_mean ** 2) / np.maximum(wd_n - 1, 1)
+    wd_base_var = np.maximum(np.where(np.isfinite(wd_base_var), wd_base_var, 0.0), 0.0)
 
-        results.append({
-            "cst_date": date,
-            "slot": slot,
-            "cst_hour": slot // 4,
-            "cst_minute": (slot % 4) * 15,
-            "count": observed,
-            "is_weekend": True,
-            "loo_mean": round(float(loo_mean_val), 1) if not np.isnan(loo_mean_val) else np.nan,
-            "loo_std": round(float(np.sqrt(loo_var_val)), 1) if not np.isnan(loo_var_val) else np.nan,
-            "sigma": round(float(sigma_val), 1) if not np.isnan(sigma_val) else np.nan,
-            "z": round(float(z_val), 3) if not np.isnan(z_val) else np.nan,
-            "label": "weekend vs weekday baseline",
-            "gap": is_gap,
-        })
+    for day_i in we_idx:
+        obs = arr[day_i, :]
+        sig = np.sqrt(wd_base_var + np.maximum(obs, 1))
+        z = np.where(
+            (sig > 0) & (wd_n >= 2) & np.isfinite(wd_base_mean),
+            (obs - wd_base_mean) / sig,
+            np.nan,
+        )
+        z_all[day_i] = z
+        lm_all[day_i] = np.where(wd_n >= 2, wd_base_mean, np.nan)
+        lv_all[day_i] = np.where(wd_n >= 2, wd_base_var, np.nan)
+        sg_all[day_i] = np.where(wd_n >= 2, sig, np.nan)
 
-    result_df = pd.DataFrame(results)
+    # Build result DataFrame from arrays
+    days_flat = np.repeat(np.arange(7), 96)
+    slots_flat = np.tile(np.arange(96), 7)
 
-    # Two-sided p-values and BH FDR (only on non-gap, non-NaN rows)
+    result_df = pd.DataFrame({
+        "cst_day": days_flat,
+        "cst_date": [DAY_TO_DATE[int(d)] for d in days_flat],
+        "slot": slots_flat,
+        "cst_hour": slots_flat // 4,
+        "cst_minute": (slots_flat % 4) * 15,
+        "count": arr.ravel().astype(int),
+        "is_weekend": np.isin(days_flat, list(WEEKEND_DAYS)),
+        "loo_mean": np.round(lm_all.ravel(), 1),
+        "loo_std": np.round(np.sqrt(np.where(np.isfinite(lv_all.ravel()), lv_all.ravel(), np.nan)), 1),
+        "sigma": np.round(sg_all.ravel(), 1),
+        "z": np.round(z_all.ravel(), 3),
+        "label": np.where(
+            np.isin(days_flat, list(WEEKEND_DAYS)),
+            "weekend vs weekday baseline",
+            "weekday LOO",
+        ),
+        "gap": gap96.ravel(),
+    })
+
+    # Two-sided p-values and BH FDR
     valid = ~result_df["gap"] & result_df["z"].notna()
     result_df["p_two_sided"] = np.nan
     result_df.loc[valid, "p_two_sided"] = 2 * norm.sf(
@@ -265,28 +400,34 @@ def national_15min_scores(
             result_df.loc[valid, "p_two_sided"].values, q=0.05
         )
 
-    return result_df.sort_values(["cst_date", "slot"]).reset_index(drop=True)
+    return result_df.sort_values(["cst_day", "slot"]).reset_index(drop=True)
 
 
 def merge_flagged_windows(scores: pd.DataFrame) -> pd.DataFrame:
     """Merge consecutive flagged 15-min bins into windows.
 
-    Returns DataFrame with cst_date, start_time, end_time, peak_z, excess_tweets, n_bins.
+    Returns DataFrame with cst_date, start_time, end_time, peak_z,
+    excess_tweets, n_bins, is_weekend.
     """
-    flagged = scores[scores["flagged"] & ~scores["gap"]].sort_values(["cst_date", "slot"])
+    flagged = scores[scores["flagged"] & ~scores["gap"]].sort_values(["cst_day", "slot"])
     if len(flagged) == 0:
         return pd.DataFrame(columns=[
-            "cst_date", "start_time", "end_time", "peak_z", "excess_tweets",
-            "n_bins", "is_weekend",
+            "cst_date", "start_time", "end_time", "peak_z",
+            "excess_tweets", "n_bins", "is_weekend",
         ])
 
-    windows = []
-    current = None
+    windows: list[dict] = []
+    current: dict | None = None
     for _, row in flagged.iterrows():
-        if current is None or row["cst_date"] != current["cst_date"] or row["slot"] != current["last_slot"] + 1:
+        if (
+            current is None
+            or row["cst_day"] != current["cst_day"]
+            or row["slot"] != current["last_slot"] + 1
+        ):
             if current is not None:
                 windows.append(current)
             current = {
+                "cst_day": row["cst_day"],
                 "cst_date": row["cst_date"],
                 "start_slot": row["slot"],
                 "last_slot": row["slot"],
@@ -312,144 +453,105 @@ def merge_flagged_windows(scores: pd.DataFrame) -> pd.DataFrame:
         lambda s: f"{s // 4:02d}:{(s % 4) * 15 + 14:02d}"
     )
     result["excess_tweets"] = result["excess"].round(0).astype(int)
-    return result[["cst_date", "start_time", "end_time", "peak_z", "excess_tweets",
-                    "n_bins", "is_weekend"]].reset_index(drop=True)
+    return result[
+        ["cst_date", "start_time", "end_time", "peak_z", "excess_tweets",
+         "n_bins", "is_weekend"]
+    ].reset_index(drop=True)
 
 
 # ---------------------------------------------------------------------------
-# Regional share-based anomaly scoring (1-hour CST bins)
+# Regional share-based anomaly scoring (1-hour CST bins, from cube)
 # ---------------------------------------------------------------------------
 
 def regional_share_scores(
-    df: pd.DataFrame,
+    cube: pd.DataFrame,
+    cell_regions: pd.DataFrame,
     group_col: str = "cluster_name",
+    regions: list[str] | None = None,
     min_expected: int = 50,
     denom: str = "tz",
     gaps: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Share-based anomaly scoring for regions in 1-hour CST bins.
+    """Share-based anomaly scoring for regions from the hourly cube.
 
-    denom='tz': share = region count / timezone total (within-timezone).
-    denom='national': share = region count / national total.
-
-    Gap bins are excluded from LOO baselines and from flags.
-
-    Returns DataFrame with group, cst_date, cst_hour, observed_share,
-    expected_share, n_denom, n_region, excess_tweets, z, p_two_sided, flagged, gap.
+    Parameters
+    ----------
+    cube : hourly cube (lat_idx, lon_idx, tz_code, cst_day, cst_hour, n).
+    cell_regions : (lat_idx, lon_idx, cluster_name, dominant_tz, …).
+    denom : 'tz' (within-timezone) or 'national'.
     """
-    sub = df[df["in_week"]].copy()
-
-    if gaps is None:
-        gaps = detect_collection_gaps(df)
-    gap_set = set(
-        zip(gaps["cst_date"].astype(str), gaps["cst_hour"])
-    ) if len(gaps) > 0 else set()
-
-    # Denominator counts per (cst_date, cst_hour)
-    if denom == "tz":
-        # Need tz for each region
-        tz_lookup = {}
-        if "dominant_tz" in df.columns:
-            for name in sub[group_col].dropna().unique():
-                mask = sub[group_col] == name
-                if mask.any():
-                    tz_lookup[name] = int(sub.loc[mask, "dominant_tz"].mode().iloc[0])
-        elif "tz_code" in sub.columns:
-            for name in sub[group_col].dropna().unique():
-                mask = sub[group_col] == name
-                if mask.any():
-                    tz_lookup[name] = int(sub.loc[mask, "tz_code"].mode().iloc[0])
-
-        # Denominator = timezone total
-        denom_counts = (
-            sub.groupby(["tz_code", "cst_date", "cst_hour"])
-            .size()
-            .reset_index(name="n_denom")
-        )
-    else:
-        denom_counts = (
-            sub.groupby(["cst_date", "cst_hour"])
-            .size()
-            .reset_index(name="n_denom")
-        )
-
-    # Regional counts
-    regional = (
-        sub.groupby([group_col, "cst_date", "cst_hour"])
-        .size()
-        .reset_index(name="n_region")
+    merge_cols = ["lat_idx", "lon_idx"]
+    region_cols = [group_col, "dominant_tz"] if "dominant_tz" in cell_regions.columns else [group_col]
+    merged = cube.merge(
+        cell_regions[merge_cols + region_cols].drop_duplicates(),
+        on=merge_cols,
+        how="inner",
     )
+    merged = merged[merged[group_col].notna() & (merged[group_col] != "")]
+    if regions is not None:
+        merged = merged[merged[group_col].isin(regions)]
+    if len(merged) == 0:
+        return pd.DataFrame()
 
+    # Precompute denominators
     if denom == "tz":
-        regional["tz_code"] = regional[group_col].map(tz_lookup)
-        regional = regional.merge(
-            denom_counts, on=["tz_code", "cst_date", "cst_hour"]
-        )
+        denom_by_tz: dict[int, np.ndarray] = {}
+        for tz in cube["tz_code"].unique():
+            denom_by_tz[int(tz)] = _to_7x24(cube[cube["tz_code"] == tz])
     else:
-        regional = regional.merge(denom_counts, on=["cst_date", "cst_hour"])
+        nat_7x24 = _to_7x24(cube)
 
-    regional["share"] = regional["n_region"] / regional["n_denom"]
+    # Gap masks per timezone
+    gap_by_tz: dict[int, np.ndarray] = {}
+    if gaps is not None and len(gaps) > 0:
+        for tz in cube["tz_code"].unique():
+            gap_by_tz[int(tz)] = _gap_mask_7x24(gaps, tz_code=int(tz))
 
-    # Mark gap rows
-    regional["gap"] = regional.apply(
-        lambda r: (str(r["cst_date"]), int(r["cst_hour"])) in gap_set,
-        axis=1,
-    )
+    all_regions = sorted(merged[group_col].unique())
+    results: list[dict] = []
 
-    dates = sorted(regional["cst_date"].unique())
+    for region in all_regions:
+        reg_sub = merged[merged[group_col] == region]
+        region_7x24 = _to_7x24(reg_sub)
 
-    results = []
-    for region in regional[group_col].unique():
-        reg_data = regional[regional[group_col] == region]
-        for date in dates:
-            day_data = reg_data[reg_data["cst_date"] == date]
-            other_data = reg_data[(reg_data["cst_date"] != date) & ~reg_data["gap"]]
+        if denom == "tz" and "dominant_tz" in reg_sub.columns:
+            tz = int(reg_sub["dominant_tz"].mode().iloc[0])
+            d_7x24 = denom_by_tz.get(tz, np.ones((7, 24)))
+            gm = gap_by_tz.get(tz, np.zeros((7, 24), dtype=bool))
+        else:
+            d_7x24 = nat_7x24
+            gm = np.zeros((7, 24), dtype=bool)
+            tz = 0
 
-            for _, row in day_data.iterrows():
-                hour = row["cst_hour"]
-                obs_share = row["share"]
-                n_den = row["n_denom"]
-                is_gap = row["gap"]
+        z_arr, shares_arr, loo_mean_arr = _loo_share_z(
+            region_7x24, d_7x24, min_expected=min_expected, gap_mask_7x24=gm,
+        )
 
-                hour_others = other_data[other_data["cst_hour"] == hour]
-                if len(hour_others) < 2:
+        for d_i in range(7):
+            for h_i in range(24):
+                if np.isnan(z_arr[d_i, h_i]):
                     continue
-
-                loo_mean_share = hour_others["share"].mean()
-                loo_var_share = hour_others["share"].var(ddof=1)
-
-                if loo_mean_share * n_den < min_expected:
-                    continue
-
-                p = max(loo_mean_share, 1e-10)
-                binom_var = p * (1 - p) / max(n_den, 1)
-                sigma = np.sqrt(loo_var_share + binom_var)
-                if sigma <= 0:
-                    continue
-
-                z = (obs_share - loo_mean_share) / sigma
-                excess = (obs_share - loo_mean_share) * n_den
-
                 results.append({
                     group_col: region,
-                    "cst_date": date,
-                    "cst_hour": hour,
-                    "observed_share": round(obs_share, 6),
-                    "expected_share": round(loo_mean_share, 6),
-                    "n_denom": int(n_den),
-                    "n_region": int(row["n_region"]),
-                    "excess_tweets": round(excess, 0),
-                    "z": round(z, 3),
-                    "gap": is_gap,
+                    "cst_day": d_i,
+                    "cst_date": DAY_TO_DATE[d_i],
+                    "cst_hour": h_i,
+                    "observed_share": round(float(shares_arr[d_i, h_i]), 6),
+                    "expected_share": round(float(loo_mean_arr[d_i, h_i]), 6),
+                    "n_denom": int(d_7x24[d_i, h_i]),
+                    "n_region": int(region_7x24[d_i, h_i]),
+                    "excess_tweets": round(
+                        (shares_arr[d_i, h_i] - loo_mean_arr[d_i, h_i]) * d_7x24[d_i, h_i], 0
+                    ),
+                    "z": round(float(z_arr[d_i, h_i]), 3),
+                    "gap": bool(gm[d_i, h_i]),
                 })
 
-    result_df = pd.DataFrame(results)
-    if len(result_df) == 0:
-        result_df["p_two_sided"] = []
-        result_df["flagged"] = []
-        return result_df
+    if not results:
+        return pd.DataFrame()
 
-    # FDR only on non-gap rows
+    result_df = pd.DataFrame(results)
+
     valid = ~result_df["gap"]
     result_df["p_two_sided"] = np.nan
     result_df.loc[valid, "p_two_sided"] = 2 * norm.sf(
@@ -465,151 +567,164 @@ def regional_share_scores(
 
 
 # ---------------------------------------------------------------------------
-# External validation helpers
+# External-validation helpers (area-based, from cube)
 # ---------------------------------------------------------------------------
 
-def _precompute_area_shares(
-    df: pd.DataFrame,
-    area_mask: pd.Series,
-    gaps: pd.DataFrame | None = None,
-) -> pd.DataFrame:
-    """Precompute national + area counts per (cst_date, cst_hour).
-
-    Returns DataFrame with cst_date, cst_hour, n_nat, n_area, share, gap.
-    """
-    sub = df[df["in_week"]]
-    if gaps is None:
-        gaps = detect_collection_gaps(df)
-    gap_set = set(
-        zip(gaps["cst_date"].astype(str), gaps["cst_hour"])
-    ) if len(gaps) > 0 else set()
-
-    national = sub.groupby(["cst_date", "cst_hour"]).size().reset_index(name="n_nat")
-    area_sub = sub.loc[area_mask.reindex(sub.index, fill_value=False)]
-    area_counts = area_sub.groupby(["cst_date", "cst_hour"]).size().reset_index(name="n_area")
-
-    merged = national.merge(area_counts, on=["cst_date", "cst_hour"], how="left").fillna(0)
-    merged["n_area"] = merged["n_area"].astype(int)
-    merged["share"] = merged["n_area"] / merged["n_nat"]
-    merged["gap"] = [
-        (str(d), int(h)) in gap_set
-        for d, h in zip(merged["cst_date"], merged["cst_hour"])
-    ]
-    return merged
+def _area_7x24_and_denom(
+    cube: pd.DataFrame,
+    area_cells: pd.DataFrame,
+    denom: str = "national",
+    tz_code: int | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return (area_7x24, denom_7x24) arrays from cube + area cell list."""
+    area_cube = cube.merge(area_cells[["lat_idx", "lon_idx"]], on=["lat_idx", "lon_idx"])
+    area_7x24 = _to_7x24(area_cube)
+    if denom == "tz" and tz_code is not None:
+        d_7x24 = _to_7x24(cube[cube["tz_code"] == tz_code])
+    else:
+        d_7x24 = _to_7x24(cube)
+    return area_7x24, d_7x24
 
 
-def _window_z_from_precomputed(
-    merged: pd.DataFrame,
-    cst_date,
+def _all_z_7x24(
+    area_7x24: np.ndarray,
+    denom_7x24: np.ndarray,
+    gap_7x24: np.ndarray,
+) -> np.ndarray:
+    """Compute LOO share z for every (day, hour). Returns 7×24 z array."""
+    with np.errstate(divide="ignore", invalid="ignore"):
+        shares = np.where(denom_7x24 > 0, area_7x24 / denom_7x24, 0.0)
+
+    masked = np.where(~gap_7x24, shares, np.nan)
+    n_valid = np.sum(~gap_7x24, axis=0)
+    sum_h = np.nansum(masked, axis=0)
+    sum_sq_h = np.nansum(masked ** 2, axis=0)
+
+    is_valid = (~gap_7x24).astype(np.float64)
+    loo_n = n_valid[np.newaxis, :] - is_valid
+    loo_sum = sum_h[np.newaxis, :] - np.where(~gap_7x24, shares, 0.0)
+    loo_sum_sq = sum_sq_h[np.newaxis, :] - np.where(~gap_7x24, shares ** 2, 0.0)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        loo_mean = loo_sum / loo_n
+        loo_var = (loo_sum_sq - loo_n * loo_mean ** 2) / np.maximum(loo_n - 1, 1)
+    loo_var = np.maximum(np.where(np.isfinite(loo_var), loo_var, 0.0), 0.0)
+
+    p = np.maximum(np.where(np.isfinite(loo_mean), loo_mean, 0.0), 1e-10)
+    binom_var = p * (1 - p) / np.maximum(denom_7x24, 1)
+    sigma = np.sqrt(loo_var + binom_var)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = (shares - loo_mean) / sigma
+
+    invalid = gap_7x24 | (loo_n < 2) | ~np.isfinite(z)
+    return np.where(invalid, np.nan, z)
+
+
+def area_share_z(
+    cube: pd.DataFrame,
+    area_cells: pd.DataFrame,
+    cst_day: int,
     hour_start: int,
     hour_end: int,
+    denom: str = "national",
+    tz_code: int | None = None,
+    gaps: pd.DataFrame | None = None,
 ) -> dict:
-    """Score an area in a time window using precomputed share data."""
+    """Share-based z for an area in a time window from the hourly cube.
+
+    area_cells: DataFrame with lat_idx, lon_idx columns.
+    """
+    area_7x24, d_7x24 = _area_7x24_and_denom(cube, area_cells, denom, tz_code)
+    gm = _gap_mask_7x24(gaps) if gaps is not None else np.zeros((7, 24), dtype=bool)
+    z_7x24 = _all_z_7x24(area_7x24, d_7x24, gm)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        shares = np.where(d_7x24 > 0, area_7x24 / d_7x24, 0.0)
+
     target_hours = list(range(hour_start, min(hour_end + 1, 24)))
-    target = merged[
-        (merged["cst_date"] == cst_date) & merged["cst_hour"].isin(target_hours) & ~merged["gap"]
+    hourly_zs = [
+        float(z_7x24[cst_day, h])
+        for h in target_hours
+        if np.isfinite(z_7x24[cst_day, h])
     ]
-    others = merged[
-        (merged["cst_date"] != cst_date) & merged["cst_hour"].isin(target_hours) & ~merged["gap"]
-    ]
 
-    if len(target) == 0 or len(others) < 2:
-        return {"observed_share": 0, "expected_share": 0, "z": 0, "max_hourly_z": 0, "hourly_zs": []}
+    obs_share = float(np.mean([
+        shares[cst_day, h] for h in target_hours if not gm[cst_day, h]
+    ])) if target_hours else 0.0
 
-    hourly_zs = []
-    for _, row in target.iterrows():
-        h = row["cst_hour"]
-        h_others = others[others["cst_hour"] == h]
-        if len(h_others) < 2:
-            continue
-        loo_mean = h_others["share"].mean()
-        loo_var = h_others["share"].var(ddof=1)
-        p = max(loo_mean, 1e-10)
-        sigma = np.sqrt(loo_var + p * (1 - p) / max(row["n_nat"], 1))
-        if sigma > 0:
-            hourly_zs.append((row["share"] - loo_mean) / sigma)
-
-    obs_share = target["share"].mean()
-    exp_share = others.groupby("cst_hour")["share"].mean().mean()
+    exp_shares = []
+    for h in target_hours:
+        vals = [shares[d, h] for d in range(7) if d != cst_day and not gm[d, h]]
+        if vals:
+            exp_shares.append(np.mean(vals))
+    exp_share = float(np.mean(exp_shares)) if exp_shares else 0.0
 
     return {
         "observed_share": round(obs_share, 6),
         "expected_share": round(exp_share, 6),
-        "z": round(np.mean(hourly_zs) if hourly_zs else 0, 3),
-        "max_hourly_z": round(max(hourly_zs, key=abs) if hourly_zs else 0, 3),
+        "z": round(float(np.mean(hourly_zs)) if hourly_zs else 0.0, 3),
+        "max_hourly_z": round(float(max(hourly_zs)) if hourly_zs else 0.0, 3),
         "hourly_zs": hourly_zs,
     }
 
 
-def area_share_z(
-    df: pd.DataFrame,
-    area_mask: pd.Series,
-    cst_date,
-    hour_start: int,
-    hour_end: int,
-    gaps: pd.DataFrame | None = None,
-    _precomputed: pd.DataFrame | None = None,
-) -> dict:
-    """Compute share-based z for an area in a time window vs LOO baseline.
-
-    Pass _precomputed (from _precompute_area_shares) to skip the groupby step.
-    """
-    if _precomputed is None:
-        _precomputed = _precompute_area_shares(df, area_mask, gaps)
-    return _window_z_from_precomputed(_precomputed, cst_date, hour_start, hour_end)
-
-
 def null_rate_for_area(
-    df: pd.DataFrame,
-    area_mask: pd.Series,
-    game_date,
+    cube: pd.DataFrame,
+    area_cells: pd.DataFrame,
+    game_day: int,
     game_hour_start: int,
     game_hour_end: int,
+    window_len: int = 5,
+    denom: str = "national",
+    tz_code: int | None = None,
     gaps: pd.DataFrame | None = None,
 ) -> dict:
-    """Compute empirical null distribution of max hourly z for an area.
+    """Empirical null distribution of max signed hourly z for an area.
 
-    Precomputes counts once, then loops over windows efficiently.
+    Slides a *window_len*-hour window by 1 hour across all 7 days, excluding
+    windows that overlap the game window.  Reports per-area p-value and
+    false-alarm rate.
     """
-    if gaps is None:
-        gaps = detect_collection_gaps(df)
-    gap_set = set(
-        zip(gaps["cst_date"].astype(str), gaps["cst_hour"])
-    ) if len(gaps) > 0 else set()
+    area_7x24, d_7x24 = _area_7x24_and_denom(cube, area_cells, denom, tz_code)
+    gm = _gap_mask_7x24(gaps) if gaps is not None else np.zeros((7, 24), dtype=bool)
+    z_7x24 = _all_z_7x24(area_7x24, d_7x24, gm)
 
-    merged = _precompute_area_shares(df, area_mask, gaps)
-    dates = sorted(merged["cst_date"].unique())
     game_hours = set(range(game_hour_start, min(game_hour_end + 1, 24)))
 
-    null_zs = []
-    for d in dates:
-        for start_h in range(0, 24, 4):
-            end_h = start_h + 3
-            window_hours = set(range(start_h, end_h + 1))
-            if d == game_date and window_hours & game_hours:
+    # Observed max signed z in game window
+    obs_zs = [
+        z_7x24[game_day, h] for h in game_hours if np.isfinite(z_7x24[game_day, h])
+    ]
+    obs_max_z = float(max(obs_zs)) if obs_zs else 0.0
+
+    # Null windows
+    null_max_zs: list[float] = []
+    for d in range(7):
+        for start_h in range(24 - window_len + 1):
+            window_hours = set(range(start_h, start_h + window_len))
+            if d == game_day and window_hours & game_hours:
                 continue
-            if any((str(d), h) in gap_set for h in window_hours):
+            if any(gm[d, h] for h in window_hours):
                 continue
+            w_zs = [
+                z_7x24[d, h] for h in window_hours if np.isfinite(z_7x24[d, h])
+            ]
+            if w_zs:
+                null_max_zs.append(float(max(w_zs)))
 
-            info = _window_z_from_precomputed(merged, d, start_h, end_h)
-            if info["hourly_zs"]:
-                null_zs.append(max(abs(z) for z in info["hourly_zs"]))
-
-    obs_info = _window_z_from_precomputed(merged, game_date, game_hour_start, game_hour_end)
-    obs_max_z = abs(obs_info["max_hourly_z"])
-
-    if null_zs:
-        p_emp = sum(1 for z in null_zs if z >= obs_max_z) / len(null_zs)
+    if null_max_zs:
+        p_emp = sum(1 for z in null_max_zs if z >= obs_max_z) / len(null_max_zs)
     else:
         p_emp = np.nan
 
     return {
         "obs_max_z": round(obs_max_z, 3),
-        "n_null_windows": len(null_zs),
-        "null_mean": round(np.mean(null_zs), 3) if null_zs else np.nan,
-        "null_max": round(max(null_zs), 3) if null_zs else np.nan,
-        "p_empirical": round(p_emp, 4) if not np.isnan(p_emp) else np.nan,
+        "n_null_windows": len(null_max_zs),
+        "null_mean": round(float(np.mean(null_max_zs)), 3) if null_max_zs else np.nan,
+        "null_max": round(float(max(null_max_zs)), 3) if null_max_zs else np.nan,
+        "p_empirical": round(float(p_emp), 4) if not np.isnan(p_emp) else np.nan,
         "false_alarm_rate": round(
-            sum(1 for z in null_zs if z >= 2.5) / len(null_zs), 3
-        ) if null_zs else np.nan,
+            sum(1 for z in null_max_zs if z >= 2.5) / len(null_max_zs), 3
+        ) if null_max_zs else np.nan,
     }

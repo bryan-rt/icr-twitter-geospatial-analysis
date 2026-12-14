@@ -32,6 +32,12 @@ instead of silently changing it.
 ## Analytical rules
 - **Anomalies happen in absolute time (CST); daily rhythms are measured in local time.**
   Use CST for event and anomaly detection, and local time for daily and weekly patterns.
+- **CST-clock analyses use ALL rows; local-clock analyses use `in_week` rows.**
+  Section 4.1 (daily totals by CST date) and all of Section 5 (anomaly detection) use the
+  full 14.26M rows because the CST window is complete for every timezone. `in_week` and
+  `covered_day_counts` apply only to local-clock rhythm analyses (Sections 4.2–4.4).
+  Reason: `in_week` removes Eastern CST Fri 23:00 and Pacific/Mountain CST Sat 00:00–01:59
+  because those hours map to local dates outside the Jan 12–18 analysis week.
 - **Same-time-of-day baselines must be leave-one-out.** A z-score whose baseline includes the
   point itself is capped at (n-1)/sqrt(n) (≈2.27 for n=7). Always exclude the day being scored.
 - **Regional anomalies use shares:** a region's share of national tweets in a time bin is
