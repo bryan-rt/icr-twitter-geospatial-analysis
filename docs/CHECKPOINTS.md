@@ -385,3 +385,73 @@ All 35 detailed claims checked — 0 failures.
 **Open questions:**
 - The 113 unexplained flagged anomalies may include weekday/weekend rhythm effects not
   captured by the LOO framework. The Appendix (CP5) should discuss this.
+
+## CP5 — Summary, Confidence, Limitations, Appendix, README
+
+**What changed:**
+
+*CP4c review fixes:*
+- **A.** Claim-checker agent updated to verify qualitative descriptions and units/terminology.
+- **B.** 5a text: weekday windows now listed by date/time (Fri 16:00–23:29 z=−18.12; Fri
+  05:15–07:14 z=−10.16; Thu 23:45 z=+7.32; Mon 00:30 z=+6.28). Remaining 6 of top 10:
+  Thursday (1), Monday (4), Wednesday (1). No "cluster around Friday" language.
+- **C.** NFL p-values displayed as "< 1/131" when zero. Denver within-tz z (6.72) vs national
+  (14.85) explained: Denver = 24.0% of Mountain zone.
+- **D.** Unexplained split: 5 adjacent to game window (±2 h, post hoc), 71 weekday, 37 weekend.
+  Weekday table shown; weekend count only.
+- **E.** New 5c-ii "Post hoc event matching (weather)": Dallas Tue h06–h08 (Winter Storm Helen,
+  z = +13.66) and Huntsville–Birmingham Thu h06–h15 (NWS winter weather, z = +10.88).
+  external_events.csv updated with event_type column and weather rows.
+- **F.** 5d uses all rows; minute=0 is "top of each hour" (corrected terminology);
+  flagged windows start at :00 in 23% of cases (expected 25%) — no disproportionate effect.
+- **Cell 9:** CST end corrected from 23:59:59 to 23:59:55 (actual last timestamp).
+
+*CP5 content:*
+- **Section 0 — Summary:** ~230 words + findings table answering Q1 and Q2 with confidence.
+- **Section 6 — Confidence Assessment:** 11-row table (Finding | Evidence | Confidence | Caveat).
+- **Section 7 — Limitations and Next Steps:** 6 limitations, 5 next steps.
+- **Appendix A1:** Methods corrections log (3 corrections: day-count normalization,
+  local-week filter, clustering/naming).
+- **Appendix A2:** Approaches tried and dropped (rolling 60-min z, same-day-included z).
+- **Appendix A3:** Weekday vs weekend hourly density GIF (0.5 MB, local time, per-hour
+  denominators, saved to figures/wd_vs_we_hourly.gif).
+- **Sources:** Added weather.com, UPI, NWS Birmingham, NWS Huntsville.
+- **README.md:** One-paragraph overview, 6 bullet findings, density map figure, run
+  instructions, repo structure, data source.
+
+**Key numbers:**
+- Summary table: 6 findings with confidence levels
+- Confidence table: 11 findings assessed
+- Unexplained split: 30 game + 20 mirrors + 5 adjacent + 71 WD + 37 WE = 163
+- Weather matches: Dallas z = +13.66, Birmingham z = +10.88
+- GIF: 0.5 MB, 24 frames, weekday vs weekend
+- 41/41 tests pass
+
+**Figures exported:**
+- `figures/wd_vs_we_hourly.gif` (new)
+- `figures/wd_vs_we_hourly.png` (static frame, new)
+- `figures/data_quality_timing.png` (updated, all rows)
+
+**Claim check:**
+
+| Cell | Claim | Output shows | Verdict |
+|------|-------|-------------|---------|
+| 2 | 14.26M tweets; peak/trough 13.3; r ≥ 0.954; late-night 1.94–2.91 | Matches | PASS |
+| 2 | 8/8 NFL areas p < 0.008; 11/15 overlap | Matches | PASS |
+| 2 | 163 flagged: 30 game + 20 mirrors + 5 adjacent + 71 WD + 37 WE | Matches | PASS |
+| 2 | Dallas z = +13.66, Birmingham z = +10.88 | Matches | PASS |
+| 9 | CST window ends 23:59:55 | Cell 1: 23:59:55 | PASS |
+| 61 | Fri 16:00–23:29 z=−18.12; remaining: Thu(1) Mon(4) Wed(1) | Cell 60 | PASS |
+| 70 | p < 1/131 for all 8; 49ers nat p=0.074; Denver 24.0% | Cell 67 | PASS |
+| 70 | 30+20+5+71+37 = 163 | Cell 68 | PASS |
+| 72 | min=0 3.5% top-of-hour; :00 windows 23% | Cell 71 | PASS |
+| 73 | All 11 confidence-table numbers | Verified against outputs | PASS |
+| 75 | A1 numbers: Pacific 1.054 < Eastern 1.077 < Central 1.087 | Cell 51 | PASS |
+
+All claims verified — 0 failures.
+
+**Deviations from plan:** None.
+
+**Open questions:**
+- 69 weekday unexplained anomalies remain after weather matching. Multi-week data and
+  systematic event matching (NOAA Storm Events, sports schedules) could reduce this count.
