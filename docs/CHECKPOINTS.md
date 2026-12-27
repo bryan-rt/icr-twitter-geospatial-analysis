@@ -455,3 +455,48 @@ All claims verified — 0 failures.
 **Open questions:**
 - 69 weekday unexplained anomalies remain after weather matching. Multi-week data and
   systematic event matching (NOAA Storm Events, sports schedules) could reduce this count.
+
+## CP5b — Final corrections before publishing
+
+**What changed:**
+
+- **A.** Replaced "pre-registered" with "planned validation against an external event list"
+  everywhere (Summary, 5c, Section 6, Section 7, README). Section 6 NFL caveat now states:
+  the NFL hypothesis arose during exploration, the 5-hour window was set after seeing the
+  Denver overtime peak, the 50-km area was fixed in advance.
+- **B.** Added "weather-matched" category (12 flagged hours: Dallas Tue 5h + Birmingham Thu 7h).
+  Breakdown now sums to 163: 30 game + 20 mirrors + 12 weather + 5 adjacent + 59 WD + 37 WE.
+  Numbers consistent across cell 68 output, cell 70 text, Summary, Section 6, README.
+- **C.** Weather table shows "Flagged hours" and "Event window" separately. Dallas interpretation
+  rephrased as "consistent with weather-related posting" (no "likely").
+- **D.** Appendix A2: rolling 60-min z rewritten with archive numbers — z > 3 threshold, no FDR,
+  ~10,080 one-minute bins, ~13.6 expected by chance, observed 4 (local) and 14 (CST). Replacement:
+  LOO same-slot on 15-min bins (672 tests) with BH FDR.
+- **E.** Appendix A1: Correction 1 detected in exploratory notebook. Correction 3 details
+  `counts` overwrite (147,774 vs 1,136,759) and suburb naming (Edison NJ, Fullerton CA).
+  New Correction 4: raw clock mislabelled "UTC" in exploratory notebook.
+- **F.** Section 6: daily-cycle caveat replaced with weekend-dominated mean explanation. Weekend
+  shift confidence "High (this week) / Medium (as a general pattern)". Geotag row renamed
+  "Generalizability to the population" (Low).
+- **G.** Summary Q1: added national-level Friday anomaly (−131,771, z = −18.12) and
+  compositional-mirrors sentence. Kept under 300 words.
+- **H.** A3 GIF cell prints relative path.
+
+**Key numbers:**
+- Breakdown: 30 + 20 + 12 + 5 + 59 + 37 = 163
+- 41/41 tests pass
+
+**Claim check:**
+
+| Cell | Claim | Output shows | Verdict |
+|------|-------|-------------|---------|
+| 2 | Breakdown 30+20+12+5+59+37=163 | Cell 68 | PASS |
+| 70 | 12 weather-matched; Dallas 5h, Birmingham 7h | Cell 68/69 | PASS |
+| 73 | "planned validation" language; weekend High/Med | Cell 73 | PASS |
+| 74 | No "pre-registered" in Section 7 | Scan confirms | PASS |
+
+All claims verified — 0 failures.
+
+**Deviations from plan:** None.
+
+**Open questions:** None — ready for CP6 (publishing).

@@ -6,8 +6,8 @@ An analysis of 14.26 million geotagged tweets from January 12–18, 2013 across 
 
 - **Strong 24-hour daily cycle** with peak/trough ratio of 13.3 (weekday) and minimum day-vs-mean correlation r = 0.954. *Confidence: High.*
 - **Weekend rhythm shift**: late-night activity roughly doubles (ratio 1.94–2.91 by tier); early morning drops to 0.35–0.47×. Rural/suburban tiers show the largest weekend lift.
-- **NFL game-day anomalies detected**: 8/8 team areas flagged (empirical p < 0.008), and 11 of 15 top regional highs overlap an NFL game window. *Confidence: High.*
-- **Winter-weather anomalies**: Dallas Tuesday morning (z = +13.66, Winter Storm Helen) and Huntsville–Birmingham Thursday (z = +10.88, NWS winter weather) matched post hoc. *Confidence: Medium.*
+- **NFL game-day anomalies detected**: 8/8 team areas flagged (empirical p < 0.008), and 11 of 15 top regional highs overlap an NFL game window. *Confidence: High (planned validation against an external event list).*
+- **Winter-weather anomalies**: Dallas Tuesday morning (z = +13.66, Winter Storm Helen) and Huntsville–Birmingham Thursday (z = +10.88, NWS winter weather) matched post hoc — 12 flagged hours total. *Confidence: Medium.*
 - **Data completeness verified**: no collection gaps in the CST observation window (0 bins flagged at strict threshold).
 - **Friday lowest (−6.6%), Sunday highest (+8.1%)** — but one week is insufficient for trend or weekly-seasonality estimation.
 
