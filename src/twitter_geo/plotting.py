@@ -55,12 +55,16 @@ def _load_land() -> gpd.GeoDataFrame:
 _LAND_CACHE: gpd.GeoDataFrame | None = None
 
 
-def add_basemap(ax: Axes) -> None:
-    """Draw a light-grey land basemap on the given axes, clipped to the grid bbox."""
+def add_basemap(
+    ax: Axes,
+    color: str = "#e0e0e0",
+    edgecolor: str = "#cccccc",
+) -> None:
+    """Draw a land basemap on the given axes, clipped to the grid bbox."""
     global _LAND_CACHE
     if _LAND_CACHE is None:
         _LAND_CACHE = _load_land()
-    _LAND_CACHE.plot(ax=ax, color="#e0e0e0", edgecolor="#cccccc", linewidth=0.3)
+    _LAND_CACHE.plot(ax=ax, color=color, edgecolor=edgecolor, linewidth=0.3)
     ax.set_xlim(LON_MIN, LON_MAX)
     ax.set_ylim(LAT_MIN, LAT_MAX)
     ax.set_aspect("auto")
