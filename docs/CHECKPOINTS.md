@@ -534,3 +534,21 @@ All claims verified — 0 failures.
 **Deviations from plan:** None.
 
 **Open questions:** None.
+
+## CP6b — Slide polish
+
+**What changed:**
+
+1. **Notes fixes:** "permutation test" → "empirical null: the same statistic over every other
+   5-hour window for that area"; "lacks power" → "flag counts indistinguishable from chance";
+   daily-cycle notes corrected to peak hour 22, trough hour 4 (weekday) / 6 (weekend);
+   grid-size notes softened to "finer grids have a much lower median count per cell, while
+   coarser grids merge nearby cities into single cells" (matches grid-size table).
+2. **New slide 2 "Answers up front":** Q2 one-line + Q1 one-line with confidence.
+3. **Regional anomalies slide:** two-column layout — map left, top-8 regional highs table
+   right (6 NFL, 2 weather, numbers copied from notebook cell 63).
+4. `quarto render`: 3/3 files, **0 warnings**.
+
+**Deviations from plan:** None.
+
+**Open questions:** None.
