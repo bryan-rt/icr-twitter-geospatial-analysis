@@ -23,6 +23,15 @@ format:
 This briefing analyzes one week of geotagged US tweets from the UCI Machine Learning Repository. The dataset has 14.26 million rows with longitude, latitude, timestamp in Central Standard Time, and a timezone code. We answer two questions: where and when are activity anomalies, and are there trends or seasonality? The method uses leave-one-out same-slot baselines with BH FDR control at q = 0.05.
 :::
 
+## Answers up front
+
+- **Q2 (Seasonality):** Strong 24-hour cycle (13.3× peak/trough); clear weekend shift (late-night ~2×); no trend estimable from one week — *High / Medium*
+- **Q1 (Anomalies):** Friday-evening national low (z = −18); regional spikes are mostly NFL games (8/8 areas, p < 0.008) and two winter storms (post hoc); data complete — *High / Medium*
+
+::: notes
+The headline answers. For Q2, the daily cycle is robust — 13.3 times peak to trough on weekdays — and the weekend shift is consistent across all density tiers. But with only seven days, we cannot estimate trend or weekly seasonality. For Q1, the dominant national anomaly is Friday evening. Regional anomalies are dominated by identifiable events: all eight NFL team areas flag with p below 0.008, and two winter-weather events explain the next-strongest weekday candidates. The data are complete — no collection gaps.
+:::
+
 ## Data and the clock
 
 ![](figures/clock_validation.png){width=85%}
@@ -42,7 +51,7 @@ We confirmed the raw timestamps are Central Standard Time by shifting each timez
 - 0.25° grid balances spatial resolution against sample size
 
 ::: notes
-Tweet activity is extremely concentrated geographically. Only 40 percent of the 0.25-degree grid cells have any tweets at all. The top 1 percent of non-empty cells — just 99 cells — contain 31 percent of all tweets. Major metro areas dominate: New York, Los Angeles, Chicago, Houston, Atlanta. The 0.25-degree resolution was chosen because finer grids produce too many near-empty cells, while coarser grids blur distinct metros.
+Tweet activity is extremely concentrated geographically. Only 40 percent of the 0.25-degree grid cells have any tweets at all. The top 1 percent of non-empty cells — just 99 cells — contain 31 percent of all tweets. Major metro areas dominate: New York, Los Angeles, Chicago, Houston, Atlanta. The 0.25-degree resolution was chosen because finer grids (0.10°) have a much lower median count per cell, while coarser grids (0.50°) merge nearby cities into single cells.
 :::
 
 ## Regions
@@ -64,7 +73,7 @@ I define regions two ways. K-means on log tweet counts gives four density tiers:
 - Min day correlation: r = 0.954 (Saturday)
 
 ::: notes
-The daily cycle is the strongest pattern in the data. The weekday peak-to-trough ratio is 13.3 times — activity peaks around 10 to 11 PM local time and troughs around 4 AM. All seven days correlate with the weekly mean above r = 0.954. Weekend days have slightly lower correlation because the weekly mean is weekday-dominated and the weekend rhythm is shifted — more late-night activity, later morning ramp.
+The daily cycle is the strongest pattern in the data. The weekday peak-to-trough ratio is 13.3 times — activity peaks at local hour 22 (10 PM) and troughs at hour 4 (4 AM). Weekend trough is later, at hour 6. All seven days correlate with the weekly mean above r = 0.954. Weekend days have slightly lower correlation because the weekly mean is weekday-dominated and the weekend rhythm is shifted — more late-night activity, later morning ramp.
 :::
 
 ## Q2: The weekend shift
@@ -108,15 +117,35 @@ The anomaly detection pipeline starts with 14.26 million tweets aggregated into 
 The national anomaly timeline shows observed tweet counts against the LOO baseline with a two-sigma band. The dominant weekday anomaly is Friday evening — a 30-bin window from 4 PM to 11:30 PM CST with peak z of minus 18 and 132 thousand fewer tweets than expected. This aligns with Friday being minus 6.6 percent below the daily mean. Weekend flags are numerous, 103 of 168, but most reflect the expected weekend rhythm shift — higher late-night, lower early-morning — rather than unusual events.
 :::
 
-## Q1: Regional anomalies
+## Q1: Regional anomalies {.smaller}
 
-![](figures/regional_anomaly_map.png){width=70%}
+:::: {.columns}
 
-- 163 flagged across 30 regions (BH FDR q = 0.05)
+::: {.column width="55%"}
+![](figures/regional_anomaly_map.png)
+:::
+
+::: {.column width="45%"}
+
+| Region | Day/hour | z | Label |
+|--------|----------|---|-------|
+| Seattle, WA | Sun h15 | +29.8 | NFL (Seahawks) |
+| DC–Baltimore | Sat h19 | +17.0 | NFL (Ravens) |
+| Seattle, WA | Sun h13 | +15.6 | NFL (Seahawks) |
+| Chicago–Milwaukee | Sat h22 | +14.5 | NFL (Packers) |
+| Dallas, TX | Tue h07 | +13.7 | Weather |
+| Dallas, TX | Tue h06 | +13.0 | Weather |
+| Atlanta, GA | Sun h15 | +12.7 | NFL (Falcons) |
+| Seattle, WA | Sun h12 | +11.7 | NFL (Seahawks) |
+
+:::
+
+::::
+
 - 20 of 38 flagged lows are compositional mirrors
 
 ::: notes
-The regional anomaly map shows flagged regions sized by excess tweets. Red dots are high anomalies, blue are low. Within-timezone share scoring controls for national effects like "Sunday is busy everywhere." A key artifact of share-based scoring is compositionality — when one region spikes, others must mechanically lose share. Twenty of 38 flagged lows are compositional mirrors, meaning their deficit is at least half-offset by a high in another region at the same hour.
+The regional anomaly map shows flagged regions sized by excess tweets. The top-8 table confirms that the strongest regional highs are dominated by NFL game-day spikes (6 of 8) and weather events (2 of 8). Within-timezone share scoring controls for national effects. A key artifact is compositionality — when one region spikes, others must mechanically lose share. Twenty of 38 flagged lows are compositional mirrors, meaning their deficit is at least half-offset by a high in another region at the same hour.
 :::
 
 ## NFL validation
@@ -127,7 +156,7 @@ The regional anomaly map shows flagged regions sized by excess tweets. Red dots 
 - Planned validation; window set after Denver overtime
 
 ::: notes
-NFL divisional-round games on January 12 and 13 produce the strongest regional signals. All eight team areas are flagged with empirical p less than 0.008 — that is, the observed max z exceeds every null window in the permutation test. Eleven of the top fifteen regional high anomalies overlap an NFL game window. This was a planned validation against an external event list, though the NFL hypothesis arose during exploration, the five-hour window was set after observing the Denver double-overtime peak, and the 50-km area radius was fixed in advance.
+NFL divisional-round games on January 12 and 13 produce the strongest regional signals. All eight team areas are flagged with empirical p less than 0.008 — the observed max z exceeds every other 5-hour window for that area across the entire week. Eleven of the top fifteen regional high anomalies overlap an NFL game window. This was a planned validation against an external event list, though the NFL hypothesis arose during exploration, the five-hour window was set after observing the Denver double-overtime peak, and the 50-km area radius was fixed in advance.
 :::
 
 ## Weather events (post hoc)
@@ -224,5 +253,5 @@ Share-based scoring has a compositionality artifact: when one region's share inc
 Replacement: LOO same-slot on 15-min bins (672 tests) with BH FDR
 
 ::: notes
-Two approaches were tried and dropped. A rolling 60-minute z-score with a z greater than 3 threshold produced 4 flags on the local clock and 14 on the CST clock, both near the 13.6 expected by chance from 10,080 overlapping bins — the approach lacks power. Including the target day in its own baseline caps the maximum achievable z at approximately 2.27, which is too low to detect real spikes. The replacement is leave-one-out same-slot scoring on non-overlapping 15-minute bins with Benjamini-Hochberg FDR, giving 672 tests with cleaner signal separation.
+Two approaches were tried and dropped. A rolling 60-minute z-score with a z greater than 3 threshold produced 4 flags on the local clock and 14 on the CST clock, both near the 13.6 expected by chance from 10,080 overlapping bins — flag counts indistinguishable from chance. Including the target day in its own baseline caps the maximum achievable z at approximately 2.27, which is too low to detect real spikes. The replacement is leave-one-out same-slot scoring on non-overlapping 15-minute bins with Benjamini-Hochberg FDR, giving 672 tests with cleaner signal separation.
 :::
