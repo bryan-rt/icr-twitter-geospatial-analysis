@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.6.40">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Twitter Geospatial Activity Briefing</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-549806ee2085284f45b00abea8c6df48.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-d1b12f2568ecbe55642fee6aa00bd082.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-fixed">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">Twitter Geospatial Activity Briefing</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="./index.html" aria-current="page"> 
+<span class="menu-text">Briefing</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./notebooks/twitter_briefing.html"> 
+<span class="menu-text">Full analysis</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./slides.html"> 
+<span class="menu-text">Slides</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/bryan-rt/icr-twitter-geospatial-analysis"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#the-questions" id="toc-the-questions" class="nav-link active" data-scroll-target="#the-questions">The questions</a></li>
+  <li><a href="#data-and-the-clock" id="toc-data-and-the-clock" class="nav-link" data-scroll-target="#data-and-the-clock">Data and the clock</a></li>
+  <li><a href="#q2-trends-and-seasonality" id="toc-q2-trends-and-seasonality" class="nav-link" data-scroll-target="#q2-trends-and-seasonality">Q2: Trends and seasonality</a>
+  <ul class="collapse">
+  <li><a href="#the-daily-cycle" id="toc-the-daily-cycle" class="nav-link" data-scroll-target="#the-daily-cycle">The daily cycle</a></li>
+  <li><a href="#the-weekend-shift" id="toc-the-weekend-shift" class="nav-link" data-scroll-target="#the-weekend-shift">The weekend shift</a></li>
+  </ul></li>
+  <li><a href="#q1-anomalies" id="toc-q1-anomalies" class="nav-link" data-scroll-target="#q1-anomalies">Q1: Anomalies</a>
+  <ul class="collapse">
+  <li><a href="#national-anomalies" id="toc-national-anomalies" class="nav-link" data-scroll-target="#national-anomalies">National anomalies</a></li>
+  <li><a href="#regional-anomalies" id="toc-regional-anomalies" class="nav-link" data-scroll-target="#regional-anomalies">Regional anomalies</a></li>
+  <li><a href="#nfl-validation" id="toc-nfl-validation" class="nav-link" data-scroll-target="#nfl-validation">NFL validation</a></li>
+  <li><a href="#weather-events-post-hoc" id="toc-weather-events-post-hoc" class="nav-link" data-scroll-target="#weather-events-post-hoc">Weather events (post hoc)</a></li>
+  <li><a href="#breakdown" id="toc-breakdown" class="nav-link" data-scroll-target="#breakdown">Breakdown</a></li>
+  </ul></li>
+  <li><a href="#confidence" id="toc-confidence" class="nav-link" data-scroll-target="#confidence">Confidence</a></li>
+  <li><a href="#limitations-and-next-steps" id="toc-limitations-and-next-steps" class="nav-link" data-scroll-target="#limitations-and-next-steps">Limitations and next steps</a></li>
+  <li><a href="#how-this-was-built" id="toc-how-this-was-built" class="nav-link" data-scroll-target="#how-this-was-built">How this was built</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Twitter Geospatial Activity Briefing</h1>
+<p class="subtitle lead">14.26 million geotagged tweets, January 12–18, 2013</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="the-questions" class="level2">
+<h2 class="anchored" data-anchor-id="the-questions">The questions</h2>
+<p>This briefing analyzes one week of geotagged US tweets from the UCI Machine Learning Repository to answer two questions:</p>
+<ol type="1">
+<li><strong>Where and when are high- and low-activity anomalies</strong>, segmented by location/region?</li>
+<li><strong>Are there any trends or seasonality</strong> in the data?</li>
+</ol>
+<p>The dataset contains 14,262,517 rows with longitude, latitude, timestamp (Central Standard Time), and a timezone code (Eastern, Central, Mountain, Pacific). The observation window runs from Saturday January 12 at 00:00 CST through Friday January 18 at 23:59:55 CST — seven complete days for all four timezones.</p>
+</section>
+<section id="data-and-the-clock" class="level2">
+<h2 class="anchored" data-anchor-id="data-and-the-clock">Data and the clock</h2>
+<p>The raw timestamps are confirmed as CST by an offset-recovery analysis: shifting each timezone’s hourly profile to maximize correlation with the Central profile recovers the documented offsets (r ≥ 0.97 for Eastern and Mountain; r = 0.969 for Pacific at the documented offset). The analysis week in local time is January 12–18; edge hours where a local hour is not fully covered by the CST window are handled with analytically computed per-hour denominators.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/clock_validation.png" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>Clock validation: CST vs local hourly profiles</figcaption>
+</figure>
+</div>
+</section>
+<section id="q2-trends-and-seasonality" class="level2">
+<h2 class="anchored" data-anchor-id="q2-trends-and-seasonality">Q2: Trends and seasonality</h2>
+<section id="the-daily-cycle" class="level3">
+<h3 class="anchored" data-anchor-id="the-daily-cycle">The daily cycle</h3>
+<p>Tweet activity follows a strong 24-hour cycle in local time, with a weekday peak/trough ratio of 13.3 and a weekend ratio of 11.9. Individual daily profiles correlate with the weekly mean at r ≥ 0.954 (minimum on Saturday).</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/daily_cycle.png" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>Daily cycle: weekday vs weekend</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-weekend-shift" class="level3">
+<h3 class="anchored" data-anchor-id="the-weekend-shift">The weekend shift</h3>
+<p>Weekends show a clear rhythm shift relative to weekdays: late-night activity roughly doubles (WE/WD ratio 1.94–2.91 by density tier) while early-morning activity drops to 0.35–0.47× of weekday levels. Rural and suburban tiers show the largest weekend lift (WE/WD volume ratio 1.21–1.26), while metro and urban-core areas are closer to 1.06–1.10. Sunday is the highest-volume day (+8.1% above the 7-day mean of 2,037,502) and Friday the lowest (−6.6%).</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/weekend_effect_by_tier.png" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>Weekend effect by density tier</figcaption>
+</figure>
+</div>
+<p>One week of data is insufficient to estimate trend or weekly seasonality — these day-to-day differences may be idiosyncratic.</p>
+</section>
+</section>
+<section id="q1-anomalies" class="level2">
+<h2 class="anchored" data-anchor-id="q1-anomalies">Q1: Anomalies</h2>
+<section id="national-anomalies" class="level3">
+<h3 class="anchored" data-anchor-id="national-anomalies">National anomalies</h3>
+<p>At the national level, the dominant weekday anomaly is Friday 16:00–23:29 CST (−131,771 excess tweets, peak z = −18.12). Of 672 national 15-minute bins, 168 are flagged at BH FDR q = 0.05 (65 weekday, 103 weekend). Weekend flags largely reflect the expected rhythm shift rather than unusual events.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/national_anomaly_timeline.png" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>National anomaly timeline</figcaption>
+</figure>
+</div>
+</section>
+<section id="regional-anomalies" class="level3">
+<h3 class="anchored" data-anchor-id="regional-anomalies">Regional anomalies</h3>
+<p>Within-timezone share scoring on 30 regions produces 5,040 tests; 163 are flagged (expected false discoveries ≈ 8). Of 38 flagged lows, 20 are compositional mirrors — their deficit is accounted for by a contemporaneous high in another region in the same timezone.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/regional_anomaly_map.png" class="img-fluid figure-img" style="width:80.0%"></p>
+<figcaption>Regional anomaly map</figcaption>
+</figure>
+</div>
+</section>
+<section id="nfl-validation" class="level3">
+<h3 class="anchored" data-anchor-id="nfl-validation">NFL validation</h3>
+<p>NFL divisional-round games (January 12–13, 2013) produce the strongest regional signals. All 8 team areas are flagged at the within-timezone share level (empirical p &lt; 0.008 for all 8), and 11 of the top 15 regional high anomalies overlap an NFL game window (kickoff through kickoff + 4 hours). This was a planned validation against an external event list; the NFL hypothesis arose during exploration, the 5-hour window was set after seeing the Denver overtime peak, and the 50-km area radius was fixed in advance.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/nfl_validation.png" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>NFL validation: within-tz share z by CST hour</figcaption>
+</figure>
+</div>
+</section>
+<section id="weather-events-post-hoc" class="level3">
+<h3 class="anchored" data-anchor-id="weather-events-post-hoc">Weather events (post hoc)</h3>
+<p>Two of the strongest weekday anomaly clusters match documented winter-weather events, found by searching weather records after detection:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 21%">
+<col style="width: 37%">
+<col style="width: 21%">
+<col style="width: 18%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Region</th>
+<th>Flagged hours</th>
+<th>Peak z</th>
+<th>Event</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Dallas, TX</td>
+<td>Tue h06–h08 CST (3 h)</td>
+<td>+13.66</td>
+<td>Winter Storm Helen — sleet/snow, 343 flights cancelled</td>
+</tr>
+<tr class="even">
+<td>Huntsville–Birmingham, AL</td>
+<td>Thu h06, h11–h15 CST (6 h)</td>
+<td>+10.88</td>
+<td>NWS winter weather, up to 3.5 in. snow</td>
+</tr>
+</tbody>
+</table>
+<p>Together these account for 9 of the 163 flagged anomalies. Only hours within the documented event windows are counted.</p>
+</section>
+<section id="breakdown" class="level3">
+<h3 class="anchored" data-anchor-id="breakdown">Breakdown</h3>
+<p>Of 163 total flagged regional anomalies: 30 fall in NFL game windows; 20 are compositional mirrors; 9 match winter-weather events (post hoc); 5 are adjacent to game windows; 62 are weekday unexplained; 37 are weekend unexplained.</p>
+</section>
+</section>
+<section id="confidence" class="level2">
+<h2 class="anchored" data-anchor-id="confidence">Confidence</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 24%">
+<col style="width: 26%">
+<col style="width: 28%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Key number</th>
+<th>Confidence</th>
+<th>Main caveat</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>24-hour daily cycle</td>
+<td>peak/trough 13.3, r ≥ 0.954</td>
+<td>High</td>
+<td>One week only</td>
+</tr>
+<tr class="even">
+<td>Weekend rhythm shift</td>
+<td>late-night 2×, morning 0.4×</td>
+<td>High (this week) / Medium (general)</td>
+<td>2 weekend days</td>
+</tr>
+<tr class="odd">
+<td>Sunday highest, Friday lowest</td>
+<td>+8.1%, −6.6%</td>
+<td>Medium</td>
+<td>n = 7 days</td>
+</tr>
+<tr class="even">
+<td>NFL game-day anomalies</td>
+<td>8/8, p &lt; 0.008</td>
+<td>High</td>
+<td>Planned validation; window set post hoc</td>
+</tr>
+<tr class="odd">
+<td>Weather anomalies</td>
+<td>9 h matched</td>
+<td>Medium</td>
+<td>Post hoc</td>
+</tr>
+<tr class="even">
+<td>Data completeness</td>
+<td>0 gaps</td>
+<td>High</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>Generalizability</td>
+<td>Geotagged users only</td>
+<td>Low</td>
+<td>Not representative of population</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="limitations-and-next-steps" class="level2">
+<h2 class="anchored" data-anchor-id="limitations-and-next-steps">Limitations and next steps</h2>
+<p>One week cannot distinguish systematic weekly patterns from noise. Geotagged tweets are a small, self-selected sample. Region boundaries are parameter-sensitive (Jaccard 0.913 → 0.439). Multi-week data, Poisson GLMs, and systematic event matching (NOAA Storm Events, sports schedules) are natural next steps. See <a href="./notebooks/twitter_briefing.html">Section 7 of the full analysis</a> for details.</p>
+</section>
+<section id="how-this-was-built" class="level2">
+<h2 class="anchored" data-anchor-id="how-this-was-built">How this was built</h2>
+<p>The full analysis is in <a href="./notebooks/twitter_briefing.html">notebooks/twitter_briefing.ipynb</a>. The source code is at <a href="https://github.com/bryan-rt/icr-twitter-geospatial-analysis">github.com/bryan-rt/icr-twitter-geospatial-analysis</a>. The checkpoint log in <a href="docs/CHECKPOINTS.md">docs/CHECKPOINTS.md</a> documents every correction and review.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const onCopySuccess = function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copied!");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copied!");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  }
+  const getTextToCopy = function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+    text: getTextToCopy
+  });
+  clipboard.on('success', onCopySuccess);
+  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+      text: getTextToCopy,
+      container: window.document.getElementById('quarto-embedded-source-code-modal')
+    });
+    clipboardModal.on('success', onCopySuccess);
+  }
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp("https:\/\/bryan-rt\.github\.io\/icr-twitter-geospatial-analysis\/");
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
