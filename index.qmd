@@ -1,0 +1,90 @@
+---
+title: "Twitter Geospatial Activity Briefing"
+subtitle: "14.26 million geotagged tweets, January 12–18, 2013"
+---
+
+## The questions
+
+This briefing analyzes one week of geotagged US tweets from the UCI Machine Learning Repository to answer two questions:
+
+1. **Where and when are high- and low-activity anomalies**, segmented by location/region?
+2. **Are there any trends or seasonality** in the data?
+
+The dataset contains 14,262,517 rows with longitude, latitude, timestamp (Central Standard Time), and a timezone code (Eastern, Central, Mountain, Pacific). The observation window runs from Saturday January 12 at 00:00 CST through Friday January 18 at 23:59:55 CST — seven complete days for all four timezones.
+
+## Data and the clock
+
+The raw timestamps are confirmed as CST by an offset-recovery analysis: shifting each timezone's hourly profile to maximize correlation with the Central profile recovers the documented offsets (r ≥ 0.97 for Eastern and Mountain; r = 0.969 for Pacific at the documented offset). The analysis week in local time is January 12–18; edge hours where a local hour is not fully covered by the CST window are handled with analytically computed per-hour denominators.
+
+![Clock validation: CST vs local hourly profiles](figures/clock_validation.png){width=80%}
+
+## Q2: Trends and seasonality
+
+### The daily cycle
+
+Tweet activity follows a strong 24-hour cycle in local time, with a weekday peak/trough ratio of 13.3 and a weekend ratio of 11.9. Individual daily profiles correlate with the weekly mean at r ≥ 0.954 (minimum on Saturday).
+
+![Daily cycle: weekday vs weekend](figures/daily_cycle.png){width=80%}
+
+### The weekend shift
+
+Weekends show a clear rhythm shift relative to weekdays: late-night activity roughly doubles (WE/WD ratio 1.94–2.91 by density tier) while early-morning activity drops to 0.35–0.47× of weekday levels. Rural and suburban tiers show the largest weekend lift (WE/WD volume ratio 1.21–1.26), while metro and urban-core areas are closer to 1.06–1.10. Sunday is the highest-volume day (+8.1% above the 7-day mean of 2,037,502) and Friday the lowest (−6.6%).
+
+![Weekend effect by density tier](figures/weekend_effect_by_tier.png){width=80%}
+
+One week of data is insufficient to estimate trend or weekly seasonality — these day-to-day differences may be idiosyncratic.
+
+## Q1: Anomalies
+
+### National anomalies
+
+At the national level, the dominant weekday anomaly is Friday 16:00–23:29 CST (−131,771 excess tweets, peak z = −18.12). Of 672 national 15-minute bins, 168 are flagged at BH FDR q = 0.05 (65 weekday, 103 weekend). Weekend flags largely reflect the expected rhythm shift rather than unusual events.
+
+![National anomaly timeline](figures/national_anomaly_timeline.png){width=100%}
+
+### Regional anomalies
+
+Within-timezone share scoring on 30 regions produces 5,040 tests; 163 are flagged (expected false discoveries ≈ 8). Of 38 flagged lows, 20 are compositional mirrors — their deficit is accounted for by a contemporaneous high in another region in the same timezone.
+
+![Regional anomaly map](figures/regional_anomaly_map.png){width=80%}
+
+### NFL validation
+
+NFL divisional-round games (January 12–13, 2013) produce the strongest regional signals. All 8 team areas are flagged at the within-timezone share level (empirical p < 0.008 for all 8), and 11 of the top 15 regional high anomalies overlap an NFL game window (kickoff through kickoff + 4 hours). This was a planned validation against an external event list; the NFL hypothesis arose during exploration, the 5-hour window was set after seeing the Denver overtime peak, and the 50-km area radius was fixed in advance.
+
+![NFL validation: within-tz share z by CST hour](figures/nfl_validation.png){width=100%}
+
+### Weather events (post hoc)
+
+Two of the strongest weekday anomaly clusters match documented winter-weather events, found by searching weather records after detection:
+
+| Region | Flagged hours | Peak z | Event |
+|--------|--------------|--------|-------|
+| Dallas, TX | Tue h06–h08 CST (3 h) | +13.66 | Winter Storm Helen — sleet/snow, 343 flights cancelled |
+| Huntsville–Birmingham, AL | Thu h06, h11–h15 CST (6 h) | +10.88 | NWS winter weather, up to 3.5 in. snow |
+
+Together these account for 9 of the 163 flagged anomalies. Only hours within the documented event windows are counted.
+
+### Breakdown
+
+Of 163 total flagged regional anomalies: 30 fall in NFL game windows; 20 are compositional mirrors; 9 match winter-weather events (post hoc); 5 are adjacent to game windows; 62 are weekday unexplained; 37 are weekend unexplained.
+
+## Confidence
+
+| Finding | Key number | Confidence | Main caveat |
+|---------|-----------|------------|-------------|
+| 24-hour daily cycle | peak/trough 13.3, r ≥ 0.954 | High | One week only |
+| Weekend rhythm shift | late-night 2×, morning 0.4× | High (this week) / Medium (general) | 2 weekend days |
+| Sunday highest, Friday lowest | +8.1%, −6.6% | Medium | n = 7 days |
+| NFL game-day anomalies | 8/8, p < 0.008 | High | Planned validation; window set post hoc |
+| Weather anomalies | 9 h matched | Medium | Post hoc |
+| Data completeness | 0 gaps | High | — |
+| Generalizability | Geotagged users only | Low | Not representative of population |
+
+## Limitations and next steps
+
+One week cannot distinguish systematic weekly patterns from noise. Geotagged tweets are a small, self-selected sample. Region boundaries are parameter-sensitive (Jaccard 0.913 → 0.439). Multi-week data, Poisson GLMs, and systematic event matching (NOAA Storm Events, sports schedules) are natural next steps. See [Section 7 of the full analysis](notebooks/twitter_briefing.ipynb) for details.
+
+## How this was built
+
+The full analysis is in [notebooks/twitter_briefing.ipynb](notebooks/twitter_briefing.ipynb). The source code is at [github.com/bryan-rt/icr-twitter-geospatial-analysis](https://github.com/bryan-rt/icr-twitter-geospatial-analysis). The checkpoint log in [docs/CHECKPOINTS.md](docs/CHECKPOINTS.md) documents every correction and review.

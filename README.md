@@ -1,5 +1,7 @@
 # Twitter Geospatial Activity Briefing
 
+**[Read the briefing](https://bryan-rt.github.io/icr-twitter-geospatial-analysis/)** | **[View the slides](https://bryan-rt.github.io/icr-twitter-geospatial-analysis/slides.html)**
+
 An analysis of 14.26 million geotagged tweets from January 12–18, 2013 across four US timezones, answering two questions: (1) where and when are high- and low-activity anomalies, segmented by region? and (2) are there trends or seasonality? The analysis uses leave-one-out baselines on a precomputed hourly cube, Benjamini–Hochberg FDR control, and external validation against NFL game schedules and winter-weather records.
 
 ## Key findings
@@ -32,6 +34,13 @@ figures/               # PNG/GIF exports
 tests/                 # pytest suite
 data/                  # gitignored (raw zip + parquet caches)
 docs/                  # PLAN.md, CHECKPOINTS.md, external_events.csv
+```
+
+## Rebuild the site
+
+```bash
+quarto render            # build _site/ locally
+quarto publish gh-pages  # deploy to GitHub Pages
 ```
 
 ## Data source

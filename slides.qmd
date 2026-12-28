@@ -1,0 +1,228 @@
+---
+title: "Twitter Geospatial Activity Briefing"
+subtitle: "14.26M geotagged tweets · Jan 12–18, 2013"
+format:
+  revealjs:
+    slide-number: true
+    footer: "Twitter geospatial briefing"
+    theme: default
+    width: 1200
+    height: 700
+---
+
+## The two questions {.smaller}
+
+- **Q1:** Where and when are high- and low-activity anomalies, segmented by region?
+- **Q2:** Are there any trends or seasonality?
+
+**Data:** 14,262,517 geotagged tweets, four US timezones, one week (Sat Jan 12 – Fri Jan 18, 2013)
+
+**Method:** Leave-one-out baselines on a precomputed hourly cube, Benjamini–Hochberg FDR, external validation
+
+::: notes
+This briefing analyzes one week of geotagged US tweets from the UCI Machine Learning Repository. The dataset has 14.26 million rows with longitude, latitude, timestamp in Central Standard Time, and a timezone code. We answer two questions: where and when are activity anomalies, and are there trends or seasonality? The method uses leave-one-out same-slot baselines with BH FDR control at q = 0.05.
+:::
+
+## Data and the clock
+
+![](figures/clock_validation.png){width=85%}
+
+- Raw clock confirmed as CST via offset-recovery analysis (r ≥ 0.97 for Eastern, Mountain)
+- Edge hours handled with per-hour covered-day denominators
+
+::: notes
+We confirmed the raw timestamps are Central Standard Time by shifting each timezone's hourly profile to maximize correlation with the Central profile. Eastern and Mountain recover their documented offsets with r above 0.97. Pacific's best shift is minus-1 versus the documented minus-2, but r at the documented offset is 0.969. Edge hours where local time extends beyond the CST window are handled with analytically computed denominators — no data needed, just the offset arithmetic.
+:::
+
+## Where people tweet
+
+![](figures/density_map.png){width=75%}
+
+- 9,826 non-empty cells (40% of grid); top 1% hold 31% of tweets
+- 0.25° grid balances spatial resolution against sample size
+
+::: notes
+Tweet activity is extremely concentrated geographically. Only 40 percent of the 0.25-degree grid cells have any tweets at all. The top 1 percent of non-empty cells — just 99 cells — contain 31 percent of all tweets. Major metro areas dominate: New York, Los Angeles, Chicago, Houston, Atlanta. The 0.25-degree resolution was chosen because finer grids produce too many near-empty cells, while coarser grids blur distinct metros.
+:::
+
+## Regions
+
+![](figures/city_clusters_map.png){width=75%}
+
+- 4 density tiers (K-means) + 88 city-region clusters (HDBSCAN)
+- Named by largest city inside cluster (geonamescache, pop ≥ 100k)
+
+::: notes
+I define regions two ways. K-means on log tweet counts gives four density tiers: rural, suburban, metro, and urban core. HDBSCAN with density-weighted distance gives 88 city-region clusters, run per timezone. Each cluster is named by the largest city inside or adjacent to its cells, using the geonamescache gazetteer. Cluster boundaries are parameter-sensitive — Jaccard overlap drops from 0.91 to 0.44 when min-cluster-size changes from 10 to 25.
+:::
+
+## Q2: The daily cycle
+
+![](figures/daily_cycle.png){width=80%}
+
+- Peak/trough ratio: 13.3 (weekday), 11.9 (weekend)
+- Min day correlation: r = 0.954 (Saturday)
+
+::: notes
+The daily cycle is the strongest pattern in the data. The weekday peak-to-trough ratio is 13.3 times — activity peaks around 10 to 11 PM local time and troughs around 4 AM. All seven days correlate with the weekly mean above r = 0.954. Weekend days have slightly lower correlation because the weekly mean is weekday-dominated and the weekend rhythm is shifted — more late-night activity, later morning ramp.
+:::
+
+## Q2: The weekend shift
+
+![](figures/weekend_effect_by_tier.png){width=80%}
+
+- Late-night WE/WD ratio: 1.94–2.91; early morning: 0.35–0.47
+- Sunday +8.1%, Friday −6.6%; no trend from one week
+
+::: notes
+The weekend shift is consistent across all density tiers but strongest in rural and suburban areas, which have weekend-to-weekday volume ratios of 1.21 and 1.26 respectively, versus 1.06 to 1.10 for metro and urban core. Late-night activity roughly doubles on weekends, while 6-7 AM drops to about 40 percent of weekday levels. Sunday is the highest day at plus 8.1 percent and Friday is the lowest at minus 6.6 percent, but with only seven days we cannot distinguish systematic day-of-week effects from one-week noise.
+:::
+
+## Q1: Method in one picture {.smaller}
+
+```{mermaid}
+flowchart LR
+    A[14.26M tweets] --> B[Hourly cube<br/>642K rows]
+    B --> C[LOO same-hour<br/>baseline]
+    C --> D[Within-tz<br/>share]
+    D --> E[z-score]
+    E --> F[BH FDR<br/>q = 0.05]
+    F --> G[163 flagged<br/>regional anomalies]
+```
+
+- National: 15-min bins, 672 tests, 168 flagged
+- Regional: 1-hour bins, within-tz share, 5,040 tests, 163 flagged
+
+::: notes
+The anomaly detection pipeline starts with 14.26 million tweets aggregated into an hourly cube of 642 thousand rows — counts by grid cell, timezone, day, and hour. For each region and hour, I compute its share of the timezone's tweets and score that share against a leave-one-out baseline of the same hour on other days. The noise floor includes both LOO variance and binomial variance. Z-scores are tested with Benjamini-Hochberg FDR at q equals 0.05. Nationally, 672 fifteen-minute bins produce 168 flags. Regionally, 5,040 one-hour bins produce 163 flags across 30 regions.
+:::
+
+## Q1: National anomalies
+
+![](figures/national_anomaly_timeline.png){width=100%}
+
+- Friday 16:00–23:29 CST: peak z = −18.12, −131,771 tweets
+- Weekend flags = rhythm shift, not events
+
+::: notes
+The national anomaly timeline shows observed tweet counts against the LOO baseline with a two-sigma band. The dominant weekday anomaly is Friday evening — a 30-bin window from 4 PM to 11:30 PM CST with peak z of minus 18 and 132 thousand fewer tweets than expected. This aligns with Friday being minus 6.6 percent below the daily mean. Weekend flags are numerous, 103 of 168, but most reflect the expected weekend rhythm shift — higher late-night, lower early-morning — rather than unusual events.
+:::
+
+## Q1: Regional anomalies
+
+![](figures/regional_anomaly_map.png){width=70%}
+
+- 163 flagged across 30 regions (BH FDR q = 0.05)
+- 20 of 38 flagged lows are compositional mirrors
+
+::: notes
+The regional anomaly map shows flagged regions sized by excess tweets. Red dots are high anomalies, blue are low. Within-timezone share scoring controls for national effects like "Sunday is busy everywhere." A key artifact of share-based scoring is compositionality — when one region spikes, others must mechanically lose share. Twenty of 38 flagged lows are compositional mirrors, meaning their deficit is at least half-offset by a high in another region at the same hour.
+:::
+
+## NFL validation
+
+![](figures/nfl_validation.png){width=100%}
+
+- 8/8 team areas flagged (p < 0.008); 11/15 top highs overlap NFL
+- Planned validation; window set after Denver overtime
+
+::: notes
+NFL divisional-round games on January 12 and 13 produce the strongest regional signals. All eight team areas are flagged with empirical p less than 0.008 — that is, the observed max z exceeds every null window in the permutation test. Eleven of the top fifteen regional high anomalies overlap an NFL game window. This was a planned validation against an external event list, though the NFL hypothesis arose during exploration, the five-hour window was set after observing the Denver double-overtime peak, and the 50-km area radius was fixed in advance.
+:::
+
+## Weather events (post hoc)
+
+| Region | Hours | Peak z | Event |
+|--------|-------|--------|-------|
+| Dallas, TX | Tue h06–h08 (3 h) | +13.66 | Winter Storm Helen |
+| Huntsville–Birmingham, AL | Thu h06, h11–h15 (6 h) | +10.88 | NWS winter weather |
+
+- 9 flagged hours within documented event windows
+- Post hoc — not a planned validation
+
+::: notes
+Two of the strongest weekday anomaly clusters match documented winter-weather events found by searching records after detection. Dallas on Tuesday morning shows a positive z — the city's share of Central-zone tweets increased during Winter Storm Helen, consistent with weather-related posting about delays and cancellations. Huntsville-Birmingham on Thursday shows a similar pattern during NWS-documented winter weather. Only hours within documented event windows are counted, giving 9 matched hours total. This is post hoc explanation, not a planned test.
+:::
+
+## Confidence
+
+| Finding | Confidence | Caveat |
+|---------|------------|--------|
+| Daily cycle (13.3× ratio) | High | One week |
+| Weekend shift (2× late-night) | High / Medium | 2 weekend days |
+| Day-to-day variation | Medium | n = 7 |
+| NFL anomalies (8/8) | High | Window set post hoc |
+| Weather anomalies (9 h) | Medium | Post hoc search |
+| Data completeness (0 gaps) | High | — |
+| Generalizability | Low | Geotagged ≠ population |
+
+::: notes
+The daily cycle and weekend shift are high-confidence findings — the patterns are strong and consistent. Day-to-day variation is medium because seven days cannot separate systematic effects from noise. The NFL validation is high-confidence as a planned test, though the five-hour window was tuned. Weather matches are medium — plausible but found by post hoc search. Data completeness is high — zero collection gaps after correcting the in-week filter. Generalizability is low — geotagged tweets are a small self-selected sample, not representative of the population.
+:::
+
+## Limitations & next steps
+
+- One week: no trend or weekly-seasonality estimate
+- Geotagged tweets ≠ population
+- Region boundaries parameter-sensitive (Jaccard 0.91 → 0.44)
+- Next: multi-week data, Poisson GLM, NOAA Storm Events matching
+
+::: notes
+The main limitation is having only one week of data, which makes it impossible to separate systematic weekly patterns from noise. Geotagged tweets are a small, self-selected fraction of Twitter activity and not representative of the general population. Region boundaries are sensitive to HDBSCAN parameters. Natural next steps include multi-week data for weekly seasonality, Poisson or negative-binomial GLMs with day-type and region interactions, systematic event matching against NOAA Storm Events and sports schedules, and tweet text analysis to confirm event causes.
+:::
+
+## {.smaller}
+
+### Backup slides
+
+## Methods corrections (A1) {.smaller}
+
+1. **Day-count normalization:** dividing by `nunique(local_date)` created a timezone gradient in WE/WD ratios; fixed with per-hour covered-day denominators
+2. **Local-week filter on CST analysis:** removed Eastern Fri h23 and Pacific Sat h00–h01; fixed by using all rows for CST-clock analyses
+3. **Single-day clustering:** `counts` variable overwritten by plotting loop → clustering ran on Friday only; fixed with full-week counts
+4. **UTC mislabel:** exploratory notebook called the raw clock "UTC"; confirmed as CST
+
+::: notes
+Four methodological corrections were made during the analysis. First, early weekend-weekday ratios showed a spurious East-to-West gradient because weekend counts were divided by the number of unique local dates rather than per-hour covered-day denominators. Second, applying the local-week filter to CST-clock analyses removed boundary tweets and created false collection gaps. Third, a variable-name collision caused clustering to run on a single day's data. Fourth, the exploratory notebook mislabelled the raw clock as UTC when it is CST. Each was detected by a specific check and documented in the checkpoint log.
+:::
+
+## Data completeness {.smaller}
+
+- Strict gap detection (obs/LOO < 0.05, LOO mean ≥ 50) on all 14.26M rows: **0 gaps**
+- Eastern Fri h23: 56,682 tweets (LOO mean 50,832) — normal
+- Pacific Sat h00: 19,572 tweets (LOO mean 23,843) — normal
+- Earlier `in_week` filter created false gaps at timezone boundaries
+
+::: notes
+The completeness check uses a strict threshold: a bin is flagged only if its count is below 5 percent of the leave-one-out mean, and that mean is at least 50. On all 14.26 million rows, zero bins are flagged. Eastern Friday hour 23 has 56,682 tweets against a LOO mean of 50,832 — normal variation. The earlier in-week filter had removed these tweets because their local time falls on January 19, creating a false gap.
+:::
+
+## Cluster stability {.smaller}
+
+- Jaccard overlap of top-10 clusters: 0.913 (mcs 10 vs 15) → 0.439 (mcs 25 vs 15)
+- Anomaly scores for border cells are sensitive to cluster assignment
+
+::: notes
+HDBSCAN cluster stability was tested by varying min-cluster-size. The Jaccard overlap of the top 10 clusters between min-cluster-size 10 and the default 15 is 0.913, but it drops to 0.439 at min-cluster-size 25. This means cluster boundaries — and therefore which cells contribute to which region's anomaly score — are parameter-sensitive. The tier-level robustness check partially addresses this: tier-level within-tz scoring produces 628 tests with 17 flagged, confirming the broad pattern holds at coarser spatial resolution.
+:::
+
+## Compositional mirrors {.smaller}
+
+- Within-tz share: a spike in one region mechanically lowers others
+- 20 of 38 flagged lows are "mirrors" (high offsets ≥ 50% of deficit)
+- Mirror threshold is a heuristic; some mirrors may be real anomalies
+
+::: notes
+Share-based scoring has a compositionality artifact: when one region's share increases, all other regions in the same timezone must lose share. Twenty of 38 flagged low anomalies are labelled as compositional mirrors — their deficit is at least half explained by a contemporaneous high in another region at the same hour. The 50 percent threshold is a heuristic. Some mirrors may still represent real phenomena, such as users in adjacent regions redirecting attention toward a game city.
+:::
+
+## Approaches dropped (A2) {.smaller}
+
+- **Rolling 60-min z:** ~10,080 bins, z > 3 threshold, no FDR → 4–14 flags ≈ chance (13.6 expected)
+- **Same-day-included z:** max |z| capped at (n−1)/√n ≈ 2.27 for n = 7
+
+Replacement: LOO same-slot on 15-min bins (672 tests) with BH FDR
+
+::: notes
+Two approaches were tried and dropped. A rolling 60-minute z-score with a z greater than 3 threshold produced 4 flags on the local clock and 14 on the CST clock, both near the 13.6 expected by chance from 10,080 overlapping bins — the approach lacks power. Including the target day in its own baseline caps the maximum achievable z at approximately 2.27, which is too low to detect real spikes. The replacement is leave-one-out same-slot scoring on non-overlapping 15-minute bins with Benjamini-Hochberg FDR, giving 672 tests with cleaner signal separation.
+:::

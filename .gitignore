@@ -18,3 +18,7 @@ data/
 # Jupyter / pytest caches
 .ipynb_checkpoints/
 .pytest_cache/
+
+# Quarto
+_site/
+/.quarto/

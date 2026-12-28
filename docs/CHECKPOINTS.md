@@ -500,3 +500,37 @@ All claims verified — 0 failures.
 **Deviations from plan:** None.
 
 **Open questions:** None — ready for CP6 (publishing).
+
+## CP6 — Publishing (Quarto site + slides)
+
+**What changed:**
+
+*CP5b weather fix (Step 0):*
+- Dallas weather-matched: restricted to h06–h08 (3 h within documented morning event window);
+  h18/h20 return to weekday unexplained. Birmingham: restricted to h06, h11–h15 (6 h within
+  NWS 06:45–17:30); h19 returns to unexplained.
+- Corrected breakdown: 30 game + 20 mirrors + 9 weather + 5 adjacent + 62 WD + 37 WE = 163.
+
+*Step 1 — NFL validation figure:*
+- New `figures/nfl_validation.png`: 8 small panels, within-tz share z by CST hour, game window
+  shaded red. All 8 show clear spikes.
+
+*Step 2 — Quarto project:*
+- `_quarto.yml`: website, flatly theme, code-fold, toc, execute disabled.
+- `index.qmd`: ~850-word briefing page with all key figures and numbers.
+- `slides.qmd`: 13 main slides + 5 backup (reveal.js), speaker notes 60–120 words each.
+
+*Step 3 — README:* Added site/slides links and "Rebuild the site" section.
+
+*Step 4 — quarto render:* 3/3 files, **0 warnings**, 0 errors.
+
+**Key numbers:**
+- Breakdown: 30 + 20 + 9 + 5 + 62 + 37 = 163
+- Quarto render: 0 warnings
+- 41/41 tests pass
+
+**Figures exported:** `figures/nfl_validation.png` (new)
+
+**Deviations from plan:** None.
+
+**Open questions:** None.

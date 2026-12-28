@@ -1,0 +1,32 @@
+project:
+  type: website
+  output-dir: _site
+  resources:
+    - figures/
+  render:
+    - index.qmd
+    - slides.qmd
+    - notebooks/twitter_briefing.ipynb
+
+website:
+  title: "Twitter Geospatial Activity Briefing"
+  navbar:
+    left:
+      - text: Briefing
+        href: index.qmd
+      - text: Full analysis
+        href: notebooks/twitter_briefing.ipynb
+      - text: Slides
+        href: slides.qmd
+    right:
+      - icon: github
+        href: https://github.com/bryan-rt/icr-twitter-geospatial-analysis
+
+format:
+  html:
+    theme: flatly
+    toc: true
+    code-fold: true
+
+execute:
+  enabled: false
